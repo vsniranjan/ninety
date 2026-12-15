@@ -39,12 +39,14 @@ Ninety runs on Android 8.0 (API 26) and later. For a local build, install JDK 21
 
 ```sh
 ./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb -e install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Android requires the same signing key to update an existing installation. If the signatures differ, export your attendance data from the existing app before switching builds.
+Use an emulator for development builds. For a personal phone, install the signed APK from GitHub Releases. Android only accepts updates signed with the same key.
 
-`./gradlew :app:assembleRelease` builds the minified APK at `app/build/outputs/apk/release/app-release-unsigned.apk`. For a local sideload using your existing Android debug key, pass `-Pninety.signReleaseWithDebugKey=true`. Use a private release signing key for distribution.
+### Publishing a release
+
+Run `./gradlew :app:assembleRelease` to build the unsigned package. With the private release keystore configured locally, run `scripts/package_release.sh` to verify the signing identity and produce the APK and SHA-256 checksum. Publish those two files together. Use the same signed APK for phone installs and GitHub Releases.
 
 ## Verify changes
 

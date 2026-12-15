@@ -6,9 +6,6 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val signReleaseWithDebugKey =
-    providers.gradleProperty("ninety.signReleaseWithDebugKey").orNull == "true"
-
 android {
     namespace = "com.niranjan.ninety"
     compileSdk = 37
@@ -34,9 +31,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (signReleaseWithDebugKey) {
-                signingConfig = signingConfigs.getByName("debug")
-            }
         }
     }
     testOptions {
