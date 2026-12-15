@@ -1,5 +1,12 @@
 package com.niranjan.ninety.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.draw.clipToBounds
 import com.niranjan.ninety.ui.designsystem.LocalIslandInset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
@@ -263,7 +270,15 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
                         Icon(painterResource(if (expanded) R.drawable.ic_minus else R.drawable.ic_chevron_down),
                             null, Modifier.size(Metrics.gap20), colors.mute)
                     }
-                    androidx.compose.animation.AnimatedVisibility(expanded) {
+                    val duration = if (LocalReducedMotion.current) 0 else Motion.base
+                    AnimatedVisibility(
+                        visible = expanded,
+                        modifier = Modifier.fillMaxWidth().clipToBounds(),
+                        enter = expandVertically(tween(duration), expandFrom = Alignment.Top) +
+                            slideInVertically(tween(duration)) { -it / 8 },
+                        exit = shrinkVertically(tween(duration), shrinkTowards = Alignment.Top) +
+                            slideOutVertically(tween(duration)) { -it / 8 },
+                    ) {
                         Column(Modifier.padding(start = Metrics.gap16, end = Metrics.gap16, bottom = Metrics.gap16),
                             verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
                             for (paragraph in listOf(R.string.attendance_rules_credit, R.string.attendance_rules_exclusions,
