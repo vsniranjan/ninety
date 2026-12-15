@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -96,6 +98,7 @@ private fun reducedMotion(): Boolean {
 internal object ColorFadeScale : MotionDurationScale { override val scaleFactor = 1f }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun NinetyTheme(
     dark: Boolean = isSystemInDarkTheme(),
     hapticsEnabled: Boolean = true,
@@ -114,6 +117,8 @@ fun NinetyTheme(
     val palette = LightPalette.blend(DarkPalette, mix.value)
     CompositionLocalProvider(
         LocalPalette provides palette,
+        // Disable Material press overlays for controls and the default clickable indication.
+        LocalRippleConfiguration provides null,
         LocalReducedMotion provides reduced,
         LocalHaptics provides rememberHaptics(hapticsEnabled),
     ) {

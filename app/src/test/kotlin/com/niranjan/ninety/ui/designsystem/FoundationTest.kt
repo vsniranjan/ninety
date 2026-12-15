@@ -2,6 +2,7 @@ package com.niranjan.ninety.ui.designsystem
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -11,6 +12,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -27,6 +30,24 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class FoundationTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun holdingARowLeavesItsSurfaceUnchangedAndReleaseStillClicks() {
+        var clicks = 0
+        compose.setContent {
+            NinetyTheme(dark = true) {
+                Text("Row", Modifier.fillMaxWidth().background(LocalPalette.current.bg)
+                    .clickable { clicks++ }.padding(SpaceTokens.screenX))
+            }
+        }
+        val row = compose.onNodeWithText("Row")
+        val idle = row.captureToImage().asAndroidBitmap()
+        row.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(700)
+        assertTrue(idle.sameAs(row.captureToImage().asAndroidBitmap()))
+        assertEquals(0, clicks)
+        row.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(1, clicks) }
+    }
 
     @Test fun liveThemeRetintsAllLayersWithoutRecreatingContent() {
         var dark by mutableStateOf(false)
