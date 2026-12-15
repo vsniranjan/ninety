@@ -1,42 +1,36 @@
 package com.niranjan.ninety.ui
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.activity.compose.PredictiveBackHandler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -45,10 +39,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ripple
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,26 +49,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,11 +75,7 @@ import com.niranjan.ninety.ui.courses.CourseDetailScreen
 import com.niranjan.ninety.ui.courses.CoursesScreen
 import com.niranjan.ninety.ui.day.DayScreen
 import com.niranjan.ninety.ui.designsystem.ActionIcon
-import com.niranjan.ninety.ui.designsystem.ActionRow
-import com.niranjan.ninety.ui.designsystem.CapsText
 import com.niranjan.ninety.ui.designsystem.EmptyState
-import com.niranjan.ninety.ui.designsystem.NinetyAlertDialog
-import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.NinetySnackbarHost
 import com.niranjan.ninety.ui.settings.SemesterScreen
 import com.niranjan.ninety.ui.settings.SettingsScreen
@@ -119,8 +96,8 @@ private const val ROUTE_SEMESTER = "settings/semester/{semesterId}"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_TIMETABLE = "timetable?origin={origin}"
 
-private const val SLIDE_MS = 160
-private fun <T> slideTiming() = tween<T>(durationMillis = SLIDE_MS, easing = FastOutSlowInEasing)
+internal val LocalCollegeZone = compositionLocalOf { ZoneId.systemDefault() }
+private fun <T> slideTiming() = tween<T>(durationMillis = Motion.page, easing = Motion.standard)
 
 private fun dayRoute(date: LocalDate, origin: String) =
     "day/$date?origin=$origin"
@@ -161,7 +138,7 @@ fun NinetyApp(appModel: AppViewModel) {
 private fun LoadingScaffold() {
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(24.dp).testTag("overview_loading"), strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(Metrics.gap24).testTag("overview_loading"), strokeWidth = Metrics.focusWidth)
         }
     }
 }
@@ -172,8 +149,10 @@ private fun MainScaffold(appModel: AppViewModel) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val selectedTab = backStack?.tabIndex() ?: 0
+    val pager = rememberPagerState { TABS.size }
+    val selectedTab = pager.currentPage
+    val scope = rememberCoroutineScope()
+    val reduced = LocalReducedMotion.current
     val viewed by appModel.viewedSemester.collectAsStateWithLifecycle()
     val appState by appModel.appState.collectAsStateWithLifecycle()
     val activeSemester = appState.activeSemester
@@ -202,12 +181,13 @@ private fun MainScaffold(appModel: AppViewModel) {
         val action = undoable ?: return@LaunchedEffect
         if (action.createdAt < appModel.sessionStartedAt) return@LaunchedEffect
         val result = snackbar.showSnackbar(undoMessage ?: action.label, actionLabel = undoLabel,
-            duration = SnackbarDuration.Long)
+            duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) appModel.undo(action.batchId)
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val expanded = maxWidth >= 600.dp
+        val expanded = maxWidth >= Metrics.expandedWidth
+        val editorMotion = remember { com.niranjan.ninety.ui.designsystem.BackMotion() }
         var timetableExit by remember { mutableStateOf<TimetableExitHandler?>(null) }
         fun leaveCurrentScreen(navigate: () -> Unit) {
             val confirmExit = timetableExit
@@ -215,164 +195,87 @@ private fun MainScaffold(appModel: AppViewModel) {
             else navigate()
         }
         var todayReset by rememberSaveable { mutableIntStateOf(0) }
+        val reselect = remember {
+            TABS.map { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        }
         val selectTab: (Tab) -> Unit = { tab ->
-            val selectedRoute = TABS[selectedTab].route
+            val target = TABS.indexOf(tab)
             leaveCurrentScreen {
-                if (tab.route == selectedRoute) {
-                    if (tab.route == ROUTE_TODAY) {
-                        nav.popBackStack(nav.graph.startDestinationId, inclusive = false)
-                        todayReset++
-                    } else {
-                        nav.popBackStack(tab.route, inclusive = false)
-                    }
+                val atRoot = nav.currentDestination?.route == ROUTE_TODAY
+                if (!atRoot) nav.popBackStack(ROUTE_TODAY, inclusive = false)
+                if (target == pager.currentPage && !pager.isScrollInProgress) {
+                    if (atRoot) reselect[target].tryEmit(Unit)
+                    if (target == 0) todayReset++
                 } else {
-                    // Today is the graph's start destination and its children share its back stack.
-                    if (selectedRoute == ROUTE_TODAY) {
-                        nav.popBackStack(nav.graph.startDestinationId, inclusive = false)
-                    }
-                    nav.navigate(tab.route) {
-                        popUpTo(nav.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                    scope.launch {
+                        if (reduced) pager.scrollToPage(target)
+                        else pager.animateScrollToPage(target,
+                            animationSpec = tween(Motion.slow, easing = Motion.standard))
                     }
                 }
             }
         }
         fun switchViewedSemester(id: UUID?, openSemesterSettings: Boolean = false) {
-            nav.popBackStack(nav.graph.startDestinationId, inclusive = false)
-            TABS.forEach { nav.clearBackStack(it.route) }
             appModel.viewSemester(id?.takeUnless { it == appState.activeSemesterId })
-            nav.navigate(ROUTE_TODAY) { popUpTo(nav.graph.startDestinationId) { inclusive = true } }
-            if (openSemesterSettings) nav.navigate(ROUTE_SETTINGS)
+            pager.requestScrollToPage(if (openSemesterSettings) TABS.lastIndex else 0)
+            nav.popBackStack(ROUTE_TODAY, inclusive = false)
         }
         val openSettings = { selectTab(TABS.last()) }
         fun openTimetable(origin: String) { nav.navigate("timetable?origin=$origin") }
-        var showSemesterSwitcher by rememberSaveable { mutableStateOf(false) }
-        if (showSemesterSwitcher) {
-            NinetyAlertDialog(
-                onDismissRequest = { showSemesterSwitcher = false },
-                title = { CapsText(stringResource(R.string.switch_semester)) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        appState.semesters.forEach { semester ->
-                            val id = UUID.fromString(semester.entity.id)
-                            ActionRow(
-                                if (id == semesterId) R.drawable.ic_check else R.drawable.ic_calendar,
-                                semester.entity.name,
-                                onClick = {
-                                    showSemesterSwitcher = false
-                                    if (id != semesterId) leaveCurrentScreen { switchViewedSemester(id) }
-                                },
-                                supportingText = when {
-                                    id == appState.activeSemesterId -> stringResource(R.string.current_semester)
-                                    semester.entity.archived -> stringResource(R.string.finished)
-                                    else -> stringResource(R.string.paused_semester)
-                                },
-                                modifier = Modifier.testTag("switch_semester_$id"),
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showSemesterSwitcher = false }) { Text(stringResource(R.string.cancel)) }
-                },
-            )
-        }
-        val canSwitch = appState.semesters.size > 1
-        val semesterLabel = viewed?.entity?.name?.let { name ->
-            when {
-                archived -> stringResource(R.string.semester_name_finished, name)
-                semesterId != appState.activeSemesterId -> stringResource(R.string.semester_paused_summary, name)
-                else -> name
-            }
-        } ?: if (canSwitch) stringResource(R.string.switch_semester) else null
         val title = when (currentRoute) {
-            ROUTE_COURSES -> R.string.courses
-            ROUTE_COURSE -> R.string.course_detail
-            ROUTE_CALENDAR -> R.string.calendar
-            ROUTE_SETTINGS -> R.string.settings
             ROUTE_SEMESTER -> R.string.semester
             ROUTE_TIMETABLE -> R.string.timetable
             else -> if (backStack?.isDatedDay == true) R.string.day else R.string.today
         }
+        val service = LocalHaptics.current
+        CompositionLocalProvider(LocalCollegeZone provides collegeZone) {
         Scaffold(
             snackbarHost = { NinetySnackbarHost(snackbar) },
             topBar = {
-                val barColor = if (browsingOtherSemester) MaterialTheme.colorScheme.surfaceVariant
-                    else MaterialTheme.colorScheme.background
-                val seam = MaterialTheme.colorScheme.outlineVariant
-                Column(Modifier.background(barColor).drawWithContent {
-                    drawContent()
-                    val stroke = NinetyDimensions.hairline.toPx()
-                    val y = size.height - stroke / 2
-                    drawLine(seam, Offset(0f, y), Offset(size.width, y), stroke)
-                }) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
-                        expandedHeight = if (semesterLabel == null) 56.dp else
-                            (if (canSwitch) 48.dp else 24.dp) +
-                                26.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
-                        title = {
-                            Column {
-                                CapsText(stringResource(title), Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.titleLarge)
-                                if (semesterLabel != null) {
-                                    val modifier = if (canSwitch) Modifier
-                                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.switch_semester)) {
-                                            showSemesterSwitcher = true
-                                        }
-                                        .testTag("semester_switcher") else Modifier
-                                    Row(modifier.heightIn(min = if (canSwitch) 48.dp else 24.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text(semesterLabel, Modifier.weight(1f, fill = false),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (canSwitch) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (canSwitch) Icon(painterResource(R.drawable.ic_chevron_down), null,
-                                            Modifier.padding(horizontal = 6.dp).size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                            }
-                        },
-                        navigationIcon = {
-                            if (backStack?.isDatedDay == true ||
-                                currentRoute in listOf(ROUTE_TIMETABLE, ROUTE_COURSE, ROUTE_SEMESTER)) {
-                                ActionIcon(R.drawable.ic_back, stringResource(R.string.back), {
-                                    if (currentRoute == ROUTE_SEMESTER && backDispatcher != null) {
-                                        backDispatcher.onBackPressed()
-                                    } else {
-                                        leaveCurrentScreen { nav.popBackStack() }
-                                    }
-                                })
-                            }
-                        },
-                    )
+                Column(Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets(top = SpaceTokens.screenTop))).padding(horizontal = SpaceTokens.screenX)) {
+                    if (backStack?.isDatedDay == true || currentRoute in listOf(ROUTE_TIMETABLE, ROUTE_SEMESTER)) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = Metrics.gap12), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                            ActionIcon(R.drawable.ic_back, stringResource(R.string.back), {
+                                if (currentRoute == ROUTE_TIMETABLE && timetableExit != null) timetableExit?.invoke {}
+                                else nav.popBackStack()
+                            })
+                            Text(stringResource(title), style = TypeTokens.title, modifier = Modifier.semantics { heading() })
+                        }
+                    }
                     if (browsingOtherSemester) {
                         val name = viewed?.entity?.name.orEmpty()
                         val activeName = activeSemester?.entity?.name
                         val message = if (activeName != null) {
                             stringResource(R.string.viewing_semester_back_to_active, name, activeName)
                         } else stringResource(R.string.viewing_semester_back_to_settings, name)
-                        TextButton(
+                        GhostButton(
                             onClick = { leaveCurrentScreen { switchViewedSemester(null, activeName == null) } },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("exit_browsed_semester"),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.target).testTag("exit_browsed_semester"),
                         ) {
                             Text(message, textAlign = TextAlign.Center)
                         }
                     }
                 }
             },
-            bottomBar = { if (!expanded) SlidingTabBar(selectedTab, selectTab) },
+            bottomBar = { if (!expanded) SlidingTabBar(pager, selectTab) },
         ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            // Let each scroll container put the measured bar clearance after its last item.
+            val direction = LocalLayoutDirection.current
+            val inset = padding.calculateBottomPadding()
+            CompositionLocalProvider(LocalIslandInset provides if (expanded) Metrics.zero else inset) {
+            Row(Modifier.fillMaxSize().padding(
+                start = padding.calculateStartPadding(direction),
+                top = padding.calculateTopPadding(),
+                end = padding.calculateEndPadding(direction),
+                bottom = if (expanded) inset else Metrics.zero,
+            )) {
                 if (expanded) NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                     TABS.forEachIndexed { index, tab ->
                         val label = stringResource(tab.label)
-                        NavigationRailItem(selected = selectedTab == index, onClick = { selectTab(tab) },
+                        NavigationRailItem(selected = selectedTab == index, onClick = { if (selectedTab != index) service.play(Haptic.NavSelect); selectTab(tab) },
                             modifier = Modifier.testTag(tab.tag).semantics { contentDescription = label },
-                            icon = { Icon(painterResource(tabIcon(tab.tag)), null, Modifier.size(22.dp)) },
+                            icon = { Icon(painterResource(tabIcon(tab.tag)), null, Modifier.size(Metrics.gap22)) },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,
@@ -381,16 +284,64 @@ private fun MainScaffold(appModel: AppViewModel) {
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                    NavHost(nav, startDestination = ROUTE_TODAY, modifier = Modifier.fillMaxSize().widthIn(max = 760.dp).clipToBounds(),
-                        enterTransition = { slideIntoContainer(slideDirection(), slideTiming()) },
-                        exitTransition = { slideOutOfContainer(slideDirection(), slideTiming()) },
-                        popEnterTransition = { slideIntoContainer(slideDirection(back = true), slideTiming()) },
-                        popExitTransition = { slideOutOfContainer(slideDirection(back = true), slideTiming()) },
+                    val distance = with(LocalDensity.current) { Metrics.travel.roundToPx() }
+                    NavHost(nav, startDestination = ROUTE_TODAY, modifier = Modifier.fillMaxSize().widthIn(max = Metrics.pageMax).clipToBounds(),
+                        enterTransition = {
+                            val fade = androidx.compose.animation.fadeIn(tween(Motion.page, easing = Motion.decelerate))
+                            if (reduced) fade else fade + androidx.compose.animation.slideInHorizontally(slideTiming()) { distance }
+                        },
+                        exitTransition = { androidx.compose.animation.fadeOut(tween(Motion.instant)) },
+                        predictivePopEnterTransition = { _ ->
+                            if (reduced) androidx.compose.animation.EnterTransition.None
+                            else androidx.compose.animation.fadeIn(
+                                tween(Motion.page, easing = androidx.compose.animation.core.LinearEasing),
+                                initialAlpha = .45f)
+                        },
+                        predictivePopExitTransition = { edge ->
+                            if (reduced) androidx.compose.animation.ExitTransition.None
+                            else androidx.compose.animation.slideOutHorizontally(
+                                tween(Motion.page, easing = androidx.compose.animation.core.LinearEasing)
+                            ) { width -> if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -width else width }
+                        },
+                        popEnterTransition = { androidx.compose.animation.fadeIn(tween(Motion.page)) },
+                        popExitTransition = {
+                            val fade = androidx.compose.animation.fadeOut(tween(Motion.fast))
+                            if (reduced) fade else fade + androidx.compose.animation.slideOutHorizontally(slideTiming()) { distance }
+                        },
                     ) {
                         composable(ROUTE_TODAY) {
-                            SemesterContent(semesterId, openSettings) { id ->
-                                DayScreen(id, null, today, snackbar = snackbar, onEditTimetable = { openTimetable(ROUTE_TODAY) },
-                                    archived = archived, semesterStart = requireNotNull(semesterStart), resetToToday = todayReset)
+                            HorizontalPager(
+                                state = pager,
+                                modifier = Modifier.fillMaxSize().background(LocalPalette.current.bg).testTag("main_pager"),
+                                key = { TABS[it].route },
+                                overscrollEffect = null,
+                            ) { page ->
+                                CompositionLocalProvider(LocalTabReselect provides reselect[page]) {
+                                    when (TABS[page].route) {
+                                        ROUTE_TODAY -> SemesterContent(semesterId, openSettings) { id ->
+                                            DayScreen(id, null, today, snackbar = snackbar, onEditTimetable = { openTimetable(ROUTE_TODAY) },
+                                                archived = archived, semesterStart = requireNotNull(semesterStart), resetToToday = todayReset)
+                                        }
+                                        ROUTE_COURSES -> SemesterContent(semesterId, openSettings) { id ->
+                                            CoursesScreen(id, requireNotNull(semesterStart), today, snackbar,
+                                                onEditTimetable = { openTimetable(ROUTE_COURSES) },
+                                                onOpenCourse = { nav.navigate("courses/detail/$it") })
+                                        }
+                                        ROUTE_CALENDAR -> SemesterContent(semesterId, openSettings) { id ->
+                                            CalendarScreen(id, requireNotNull(semesterStart), today,
+                                                onTimetable = { openTimetable(ROUTE_CALENDAR) },
+                                                onOpenDay = { nav.navigate(dayRoute(it, ROUTE_CALENDAR)) })
+                                        }
+                                        ROUTE_SETTINGS -> Column(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
+                                            Text(stringResource(R.string.settings), style = TypeTokens.title,
+                                                modifier = Modifier.padding(horizontal = SpaceTokens.screenX, vertical = Metrics.gap12)
+                                                    .semantics { heading() })
+                                            SettingsScreen(snackbar,
+                                                onNewSemester = { appModel.viewSemester(null); appModel.openSetup() },
+                                                onOpenSemester = { nav.navigate("settings/semester/$it") })
+                                        }
+                                    }
+                                }
                             }
                         }
                         composable(ROUTE_DAY, arguments = listOf(
@@ -405,41 +356,26 @@ private fun MainScaffold(appModel: AppViewModel) {
                                     semesterStart = requireNotNull(semesterStart))
                             }
                         }
-                        composable(ROUTE_COURSES) {
-                            SemesterContent(semesterId, openSettings) { id ->
-                                CoursesScreen(id, requireNotNull(semesterStart), today, snackbar,
-                                    onEditTimetable = { openTimetable(ROUTE_COURSES) },
-                                    onOpenCourse = { nav.navigate("courses/detail/$it") })
-                            }
-                        }
                         composable(ROUTE_COURSE) { entry ->
                             val courseId = requireNotNull(entry.arguments?.getString("courseId"))
                             SemesterContent(semesterId, openSettings) { id ->
-                                CourseDetailScreen(id, courseId, today, snackbar,
+                                CourseDetailScreen(id, courseId, today, snackbar, onBack = { nav.popBackStack() },
                                     onOpenDay = { nav.navigate(dayRoute(it, ROUTE_COURSES)) })
                             }
                         }
-                        composable(ROUTE_CALENDAR) {
-                            SemesterContent(semesterId, openSettings) { id ->
-                                CalendarScreen(id, requireNotNull(semesterStart), today,
-                                    onOpenDay = { nav.navigate(dayRoute(it, ROUTE_CALENDAR)) })
-                            }
-                        }
-                        composable(ROUTE_SETTINGS) {
-                            SettingsScreen(snackbar,
-                                onNewSemester = { appModel.viewSemester(null); appModel.openSetup() },
-                                onOpenSemester = { nav.navigate("settings/semester/$it") })
-                        }
                         composable(ROUTE_SEMESTER) { entry ->
                             val id = UUID.fromString(requireNotNull(entry.arguments?.getString("semesterId")))
-                            SemesterScreen(id, snackbar, onViewSemester = { switchViewedSemester(id) },
-                                onActiveChanged = { appModel.viewSemester(null) })
+                            Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
+                                SemesterScreen(id, snackbar, onViewSemester = { switchViewedSemester(id) },
+                                    onActiveChanged = { appModel.viewSemester(null) },
+                                    onDeleted = { nav.popBackStack(ROUTE_TODAY, inclusive = false) })
+                            }
                         }
                         composable(ROUTE_TIMETABLE, arguments = listOf(
                             navArgument("origin") { type = NavType.StringType; defaultValue = ROUTE_COURSES },
                         )) {
                             SemesterContent(semesterId, openSettings) { id ->
-                                TimetableScreen(id, today, snackbar, onDone = { nav.popBackStack() },
+                                TimetableScreen(id, today, snackbar, modifier = Modifier.backLayer(editorMotion),
                                     registerExitHandler = { timetableExit = it })
                             }
                         }
@@ -447,103 +383,54 @@ private fun MainScaffold(appModel: AppViewModel) {
                 }
             }
         }
+        }
+        if (currentRoute == ROUTE_TODAY) PagerBack(pager, reduced)
+        // Register after the host has opened the timetable so the editor handles Back first.
+        if (currentRoute == ROUTE_TIMETABLE && timetableExit != null) {
+            editorMotion.Handle { timetableExit?.invoke {} }
+        }
     }
 }
 
-private fun NavBackStackEntry.tabIndex(): Int {
-    val tabRoute = when (destination.route) {
-        ROUTE_DAY -> arguments?.getString("origin") ?: ROUTE_TODAY
-        ROUTE_TIMETABLE -> arguments?.getString("origin") ?: ROUTE_COURSES
-        ROUTE_COURSE -> ROUTE_COURSES
-        ROUTE_SEMESTER -> ROUTE_SETTINGS
-        else -> destination.route
-    }
-    return TABS.indexOfFirst { it.route == tabRoute }.coerceAtLeast(0)
 }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideDirection(back: Boolean = false):
-    AnimatedContentTransitionScope.SlideDirection {
-    val initialTab = initialState.tabIndex()
-    val targetTab = targetState.tabIndex()
-    val forward = if (initialTab == targetTab) !back else targetTab > initialTab
-    return if (forward) AnimatedContentTransitionScope.SlideDirection.Start
-        else AnimatedContentTransitionScope.SlideDirection.End
-}
-
+/** Back from a main tab returns to Today. The first tab leaves Back to Android. */
 @Composable
-private fun SlidingTabBar(selectedIndex: Int, onSelect: (Tab) -> Unit) {
-    val pillPosition = animateFloatAsState(selectedIndex.toFloat(), slideTiming(), label = "Selected tab")
-    val pillTop = NinetyDimensions.medium
-    val colors = MaterialTheme.colorScheme
-    NavigationBar(modifier = Modifier.drawWithContent {
-        drawContent()
-        val stroke = NinetyDimensions.hairline.toPx()
-        drawLine(colors.outlineVariant, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), stroke)
-    }, containerColor = colors.background, tonalElevation = 0.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labels = TABS.map { stringResource(it.label) }
-            val labelStyle = MaterialTheme.typography.labelSmall
-            val measurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val minimum = NinetyDimensions.touchTarget
-            val extraWidths = with(density) {
-                labels.map { label ->
-                    val textWidth = measurer.measure(label, style = labelStyle, maxLines = 1).size.width.toDp()
-                    (textWidth + 4.dp - minimum).coerceAtLeast(0.dp)
-                }
-            }
-            val requiredWidth = extraWidths.fold(0.dp) { total, width -> total + width }
-            val availableWidth = (maxWidth - minimum * TABS.size).coerceAtLeast(0.dp)
-            val fit = if (requiredWidth > availableWidth) availableWidth / requiredWidth else 1f
-            val distributedWidth = (availableWidth - requiredWidth).coerceAtLeast(0.dp) / TABS.size
-            val tabWidths = extraWidths.map { minimum + it * fit + distributedWidth }
-            val pillWidth = minOf(56.dp, tabWidths.min())
-            Box(Modifier.align(Alignment.TopStart)
-                .offset {
-                    val position = pillPosition.value
-                    val index = position.toInt().coerceIn(tabWidths.indices)
-                    val fraction = position - index
-                    val left = tabWidths.take(index).fold(0.dp) { total, width -> total + width }
-                    val nextWidth = tabWidths.getOrElse(index + 1) { tabWidths[index] }
-                    val center = left + tabWidths[index] / 2 + (tabWidths[index] + nextWidth) * (fraction / 2)
-                    IntOffset((center - pillWidth / 2).roundToPx(), pillTop.roundToPx())
-                }
-                .width(pillWidth).height(32.dp)
-                .background(colors.secondaryContainer, NinetyDimensions.pill)
-                .border(NinetyDimensions.hairline, colors.outline, NinetyDimensions.pill))
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
-                TABS.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
-                    val label = labels[index]
-                    val interactions = remember { MutableInteractionSource() }
-                    val focused by interactions.collectIsFocusedAsState()
-                    Column(Modifier.weight(tabWidths[index].value).fillMaxHeight().heightIn(min = 72.dp)
-                        .testTag(tab.tag).selectable(selected, interactionSource = interactions,
-                            indication = null, role = Role.Tab, onClick = { onSelect(tab) })
-                        .semantics { contentDescription = label }
-                        .padding(top = pillTop, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.width(pillWidth).height(32.dp)
-                                .clip(NinetyDimensions.pill)
-                                .indication(interactions, ripple(bounded = false))
-                                .then(if (focused) Modifier.border(2.dp, colors.onSurface, NinetyDimensions.pill)
-                                    else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(painterResource(tabIcon(tab.tag)), contentDescription = null,
-                                modifier = Modifier.size(24.dp), tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(label, modifier = Modifier.padding(top = 4.dp),
-                            style = labelStyle, textAlign = TextAlign.Center,
-                            maxLines = if (fit < 1f) 1 else 2,
-                            autoSize = if (fit < 1f) TextAutoSize.StepBased(9.sp, labelStyle.fontSize) else null,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant)
+private fun PagerBack(pager: PagerState, reduced: Boolean) {
+    val scope = rememberCoroutineScope()
+    PredictiveBackHandler(enabled = pager.settledPage != 0) { events ->
+        val start = pager.settledPage
+        try {
+            // A single scroll keeps settledPage stable until the gesture finishes.
+            pager.scroll {
+                events.collect { event ->
+                    if (!reduced) {
+                        val position = pager.currentPage + pager.currentPageOffsetFraction
+                        val target = start * (1f - event.progress)
+                        scrollBy((target - position) * pager.layoutInfo.pageSize)
                     }
                 }
             }
+            if (reduced) pager.scrollToPage(0)
+            else pager.animateScrollToPage(0, animationSpec = tween(Motion.page, easing = Motion.standard))
+        } catch (cancelled: CancellationException) {
+            if (!reduced) scope.launch { pager.animateScrollToPage(start) }
+            throw cancelled
         }
+    }
+}
+
+@Composable
+private fun SlidingTabBar(pager: PagerState, onSelect: (Tab) -> Unit) {
+    val bg = LocalPalette.current.bg
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+        0f to bg.copy(alpha = 0f), .65f to bg.copy(alpha = .55f), 1f to bg,
+    )), contentAlignment = Alignment.Center) {
+        Segments(TABS.map { stringResource(it.label) }, pager.currentPage,
+            Modifier.navigationBarsPadding().widthIn(max = Metrics.pageMax)
+                .padding(horizontal = SpaceTokens.screenX, vertical = SpaceTokens.screenBottom),
+            TABS.map { tabIcon(it.tag) }, TABS.map { it.tag },
+            pagePosition = { pager.currentPage + pager.currentPageOffsetFraction }) { onSelect(TABS[it]) }
     }
 }
 
@@ -557,10 +444,13 @@ private fun tabIcon(tag: String): Int = when (tag) {
 @Composable
 private fun SemesterContent(semesterId: UUID?, onOpenSettings: () -> Unit,
     content: @Composable (UUID) -> Unit) {
-    if (semesterId == null) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            EmptyState(stringResource(R.string.no_current_semester),
-                actionLabel = stringResource(R.string.open_settings), onAction = onOpenSettings)
-        }
-    } else content(semesterId)
+    // Each destination paints its own background while two routes are on screen.
+    Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
+        if (semesterId == null) {
+            Box(Modifier.fillMaxSize().padding(Metrics.gap24), contentAlignment = Alignment.Center) {
+                EmptyState(stringResource(R.string.no_current_semester),
+                    actionLabel = stringResource(R.string.open_settings), onAction = onOpenSettings)
+            }
+        } else content(semesterId)
+    }
 }

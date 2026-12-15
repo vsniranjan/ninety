@@ -1,6 +1,12 @@
 package com.niranjan.ninety.ui
 
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.niranjan.ninety.ui.designsystem.NinetyTheme
+import com.niranjan.ninety.ui.designsystem.LocalReducedMotion
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -60,13 +66,24 @@ class V1UiTest {
 
     private val fixture = object : ExternalResource() {
         override fun before() = runBlocking {
+            if (testName.methodName == "firstLaunchCreatesSemester") return@runBlocking
+            if (testName.methodName in listOf("homeScheduleInBothThemes", "floatingNavigationClearsLastCard")) {
+                val courses = listOf("FLAT", "Operating Systems", "Graph Theory", "ML", "DBMS", "ESMS")
+                    .map { CourseSetup(input = CourseInput(it, CourseType.THEORY)) }
+                semesterId = repo.createSemester(SemesterSetup("Sem 4", today, ZoneId.systemDefault().id,
+                    courses, WeekTemplate(mapOf(today.dayOfWeek to courses.mapIndexed { index, course ->
+                        index + 1 to course.courseId
+                    }.toMap()))))
+                repo.ensureMaterialized(semesterId)
+                return@runBlocking
+            }
             val theory = CourseSetup(input = CourseInput("Operating Systems", CourseType.THEORY))
             val lab = CourseSetup(input = CourseInput("Networks Lab", CourseType.LAB))
             labId = lab.courseId
             val start = when (testName.methodName) {
                 "backlogOpensOldestDayAndListsAllDates" -> oldest
                 "openingDutyLeaveIsIncludedInCourseTotals", "yesterdayCanBeMarkedPresentInTwoActions",
-                "calendarAttendanceStaysInSheetAndKeepsExistingMarks" -> today.minusDays(1)
+                "calendarAttendanceStaysInSheetAndKeepsExistingMarks", "redesignScreensAndRepeatTap" -> today.minusDays(1)
                 else -> today
             }
             semesterId = repo.createSemester(SemesterSetup("V1 UI fixture", start, ZoneId.systemDefault().id,
@@ -144,7 +161,7 @@ class V1UiTest {
             compose.onAllNodes(hasTestTag("period_${first.id}_present") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Marked 3 periods present").assertExists()
-        compose.onNodeWithTag("period_actions_${first.id}").performScrollTo().performClick()
+        compose.onNodeWithTag("period_${first.id}").performScrollTo().performClick()
         capture("period-actions-sheet", compose.onNode(isDialog()))
         compose.onNodeWithText("Clear mark").performClick()
         compose.waitUntil(10_000) { exists("mark_all") }
@@ -187,7 +204,7 @@ class V1UiTest {
         compose.waitUntil(15_000) { exists("day_title") }
         val theory = repo.observeDay(semesterId, today).first().groups.flatMap { it.cells }
             .mapNotNull { it.session }.single { it.courseId != labId }
-        val periodActions = "period_actions_${theory.id}"
+        val periodActions = "period_${theory.id}"
         compose.onNodeWithTag(periodActions).performScrollTo().performClick()
         compose.onNodeWithTag("action_duty_leave").performClick()
         compose.waitUntil(10_000) { exists("day_complete") }
@@ -365,7 +382,7 @@ class V1UiTest {
         compose.onNodeWithTag("month_prev").assertIsNotEnabled()
     }
 
-    @Test fun completedSemesterCanBeBrowsedAndReopenedFromSettings() = runBlocking {
+    @Test fun completedSemesterCanBeBrowsedAndDeletedFromSettings(): Unit = runBlocking {
         compose.waitUntil(15_000) { exists("tab_settings") }
         compose.onNodeWithTag("tab_settings").performClick()
         openSemester()
@@ -381,17 +398,60 @@ class V1UiTest {
         compose.waitUntil(10_000) { exists("browse_$semesterId") }
         compose.onNodeWithTag("browse_$semesterId").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("day_title") }
-        compose.onNodeWithText("V1 UI fixture · Finished").assertExists()
+        compose.onNodeWithTag("exit_browsed_semester").assertExists()
         compose.onNodeWithTag("tab_settings").performClick()
         openSemester()
-        compose.waitUntil(10_000) { exists(lifecycle) }
-        compose.onNodeWithTag(lifecycle).performScrollTo().performClick()
-        withTimeout(10_000) { repo.observeAppState().first { it.activeSemesterId == semesterId } }
-        compose.onNodeWithTag("tab_today").performClick()
-        compose.waitUntil(10_000) { exists("day_title") }
+        compose.onNodeWithTag("delete_semester").assertExists()
+        compose.onNodeWithTag(lifecycle).assertDoesNotExist()
+        compose.onNodeWithText("Reopen").assertDoesNotExist()
+        compose.onNodeWithTag("delete_semester").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(semesterId.toString(), repo.observeAppState().first { it.loaded }.semesters.single().entity.id)
+        val keep = repo.createSemester(SemesterSetup("Keep semester", today, ZoneId.systemDefault().id,
+            listOf(CourseSetup(input = CourseInput("Databases", CourseType.THEORY))), WeekTemplate()))
+        compose.onNodeWithTag("delete_semester").performClick()
+        compose.onNodeWithTag("confirm_action").performClick()
+        compose.waitUntil(10_000) { exists("open_about") && !exists("delete_semester") }
+        val state = withTimeout(10_000) {
+            repo.observeAppState().first { it.loaded && it.semesters.none { sem -> sem.entity.id == semesterId.toString() } }
+        }
+        assertEquals(keep, state.activeSemesterId)
+        assertEquals(listOf("Databases"), repo.observeCourseStats(keep, today).first().map { it.course.name })
+        repo.validateBackup(repo.exportBackup())
     }
 
-    @Test fun semesterSettingsCanRenameAndSearchTheFullTimezoneList(): Unit = runBlocking {
+    @Test fun semesterEditorBackAndSettingsTabReturn() {
+        compose.waitUntil(15_000) { exists("tab_settings") }
+        compose.onNodeWithTag("tab_settings").performClick()
+        openSemester()
+        compose.onNodeWithText("Edit semester").performClick()
+        compose.onNode(isDialog()).assertIsDisplayed()
+        val editor = compose.runOnIdle {
+            org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog
+        }
+        val back = editor.onBackPressedDispatcher
+        fun event(progress: Float) = androidx.activity.BackEventCompat(0f, 0f, progress,
+            androidx.activity.BackEventCompat.EDGE_LEFT)
+        fun position() = compose.onNodeWithText("Semester name").fetchSemanticsNode().positionInRoot.x
+        val start = position()
+        compose.runOnIdle { back.dispatchOnBackStarted(event(0f)) }
+        compose.runOnIdle { back.dispatchOnBackProgressed(event(.35f)) }
+        compose.waitForIdle()
+        assertTrue(position() > start)
+        compose.runOnIdle { back.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(start, position(), 1f)
+        compose.runOnIdle { back.onBackPressed() }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithTag("browse_$semesterId").assertIsDisplayed()
+        compose.onNodeWithTag("tab_calendar").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("tab_settings").performClick()
+        compose.waitUntil(10_000) { exists("open_about") }
+        compose.onNodeWithTag("delete_semester").assertDoesNotExist()
+    }
+
+    @Test fun semesterSettingsRenamePreservesTimezone(): Unit = runBlocking {
         compose.waitUntil(15_000) { exists("tab_settings") }
         compose.onNodeWithTag("tab_settings").performClick()
         openSemester()
@@ -399,20 +459,14 @@ class V1UiTest {
         compose.onNodeWithText("Edit semester").performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.onNodeWithText("Start date").assertExists()
-        compose.onNode(hasSetTextAction() and hasText("Semester name")).performTextReplacement("Renamed semester")
-        compose.onNodeWithText("College timezone").performScrollTo().performClick()
-        compose.onNodeWithText("Search timezones").assertIsDisplayed()
-        capture("college-timezone")
-        compose.onNodeWithContentDescription("Back", substring = false).performClick()
-        compose.onNodeWithText("Edit semester").assertIsDisplayed()
-        compose.onNodeWithText("College timezone").performScrollTo().performClick()
-        compose.onNodeWithText("Search timezones").performTextInput("Chatham")
-        compose.onNodeWithText("Pacific/Chatham").performClick()
+        compose.onNodeWithText("Semester name").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Renamed semester")
+        compose.onNodeWithText("College timezone").assertDoesNotExist()
         compose.onNodeWithText("Save", substring = false).performClick()
         val updated = withTimeout(10_000) {
             repo.observeAppState().first { it.activeSemester?.entity?.name == "Renamed semester" }
         }
-        assertEquals("Pacific/Chatham", updated.activeSemester?.entity?.collegeZone)
+        assertEquals(ZoneId.systemDefault().id, updated.activeSemester?.entity?.collegeZone)
         assertEquals(today, updated.activeSemester?.semester?.startDate)
     }
 
@@ -420,8 +474,10 @@ class V1UiTest {
         compose.waitUntil(15_000) { exists("tab_settings") }
         val banner = "exit_browsed_semester"
         compose.onNodeWithTag(banner).assertDoesNotExist()
-        compose.onNodeWithTag("semester_switcher").performClick()
-        compose.onNodeWithTag("switch_semester_$semesterId").performClick()
+        compose.onNodeWithTag("semester_switcher").assertDoesNotExist()
+        compose.onNodeWithTag("tab_settings").performClick()
+        openSemester()
+        compose.onNodeWithTag("browse_$semesterId").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists(banner) }
         for (tab in listOf("today", "courses", "calendar", "settings")) {
             compose.onNodeWithTag("tab_$tab").performClick()
@@ -430,7 +486,9 @@ class V1UiTest {
         }
         compose.onNodeWithTag(banner).performClick()
         compose.waitUntil(10_000) { !exists(banner) && exists("day_title") }
-        compose.onNodeWithText("Current semester").assertIsDisplayed()
+        compose.onNodeWithTag("tab_calendar").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("semester_switcher").assertDoesNotExist()
     }
 
     @Test fun bulkDutyLeaveFromDayConfirmsReplacement(): Unit = runBlocking {
@@ -461,7 +519,7 @@ class V1UiTest {
         compose.onNodeWithTag(courseRow).assert(hasText(percentOf(3, 3))).performClick()
         compose.waitUntil(10_000) { exists("course_detail") }
         compose.onNodeWithText("Duty leave").assertExists()
-        compose.onNodeWithText("Counted as attended: 3 of 3").assertExists()
+        compose.onNodeWithContentDescription("Counted as attended: 3 of 3").assertExists()
         compose.onNodeWithTag("tab_courses").performClick()
         compose.waitUntil(10_000) { exists("courses_list") }
 
@@ -473,28 +531,28 @@ class V1UiTest {
 
         compose.onNodeWithTag("tab_settings").performClick()
         compose.onNodeWithTag("open_about").performScrollTo().performClick()
+        compose.onNodeWithText("Recent changes").assertDoesNotExist()
+        compose.onNodeWithText("Niranjan V S").assertIsDisplayed()
+        compose.onNodeWithText(units, substring = true).assertDoesNotExist()
         compose.onNodeWithText("How attendance is calculated").performClick()
         compose.onNodeWithText(units, substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("about_rules").performClick()
+        compose.onNodeWithText(units, substring = true).assertDoesNotExist()
     }
 
-    @Test fun settingsCanUndoARetainedAttendanceChange() {
-        compose.waitUntil(15_000) { exists("tab_settings") }
-        val session = runBlocking {
-            repo.observeDay(semesterId, today).first().groups.flatMap { it.cells }
-                .mapNotNull { it.session }.first { !it.recorded }
-        }
-        val change = runBlocking {
-            repo.recordPeriod(session.id, AttendanceOutcome.PRESENT)
-            repo.observeRecentChanges().first().first()
-        }
-
-        compose.onNodeWithTag("tab_settings").performClick()
-        compose.onNodeWithTag("recent_changes").performScrollTo().performClick()
-        val undoTag = "undo_change_${change.batchId}"
-        compose.waitUntil(10_000) { exists(undoTag) }
-        compose.onNodeWithTag(undoTag).performScrollTo().performClick()
-        compose.waitUntil(10_000) { !exists(undoTag) }
-        assertEquals(null, runBlocking { app.container.database.journalDao().outcome(session.id.toString()) })
+    @Test fun calendarTimetableReturnsToCalendar() {
+        compose.waitUntil(15_000) { exists("tab_calendar") }
+        compose.onNodeWithTag("tab_calendar").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("semester_switcher").assertDoesNotExist()
+        compose.onNodeWithTag("calendar_list").performScrollToNode(hasTestTag("calendar_timetable"))
+        compose.onNodeWithTag("calendar_timetable").performClick()
+        compose.waitUntil(10_000) { exists("timetable_edit") }
+        compose.onNodeWithTag("timetable_edit").performClick()
+        compose.onNodeWithTag("timetable_cancel").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("tab_calendar").assertIsSelected()
     }
 
     @Test fun openingDutyLeaveIsIncludedInCourseTotals() {
@@ -505,7 +563,7 @@ class V1UiTest {
         compose.onNodeWithTag("courses_list").performScrollToNode(hasTestTag(courseRow))
         compose.onNodeWithTag(courseRow).performClick()
         compose.waitUntil(10_000) { exists("course_detail") }
-        compose.onNodeWithText("Counted as attended: 9 of 10").assertExists()
+        compose.onNodeWithContentDescription("Counted as attended: 9 of 10").assertExists()
         compose.onNodeWithText("Duty leave").assertExists()
     }
 
@@ -550,24 +608,41 @@ class V1UiTest {
         val weekday = today.dayOfWeek.takeIf { it.value <= 5 } ?: DayOfWeek.MONDAY
         compose.onNodeWithTag("weekday_${weekday.value}").assertIsSelected()
         capture("timetable-editor")
-        val courseChip = compose.onNode(hasTestTag("timetable_course_chip") and hasText("Networks Lab"))
-        courseChip.performScrollTo().performClick().assertIsSelected()
-        val firstPeriod = compose.onAllNodesWithTag("slot_cell").onFirst()
-        firstPeriod.performScrollTo().performClick()
-        firstPeriod.assert(hasText("Networks Lab"))
-        firstPeriod.performClick()
-        firstPeriod.assert(hasText("Free"))
-
+        compose.onNodeWithText("Starting date").assertIsDisplayed()
+        compose.onNodeWithTag("timetable_course_chip").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Copy from…").assertDoesNotExist()
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        fun swipeBack() {
+            fun event(progress: Float) = androidx.activity.BackEventCompat(0f, 0f, progress,
+                androidx.activity.BackEventCompat.EDGE_RIGHT)
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(event(0f)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(event(.5f)) }
+            compose.runOnIdle { dispatcher.onBackPressed() }
+        }
+        swipeBack()
+        compose.onNodeWithTag("timetable_edit").assertIsDisplayed()
+        swipeBack()
+        compose.waitUntil(10_000) { exists("open_timetable") && !exists("timetable_edit") }
+        compose.onNodeWithTag("open_timetable").performClick()
+        compose.waitUntil(10_000) { exists("timetable_edit") }
         val destination = if (weekday == DayOfWeek.FRIDAY) DayOfWeek.MONDAY else DayOfWeek.FRIDAY
-        compose.onNodeWithTag("weekday_${destination.value}").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Copy from…").performScrollTo().performClick()
-        compose.onNode(hasText(weekday.fullName()) and hasAnyAncestor(isPopup())).performClick()
-        firstPeriod.assert(hasText("Free"))
-        compose.onNodeWithContentDescription("Choose course for period 1").performScrollTo().performClick()
-        compose.onNode(hasText("Networks Lab") and hasAnyAncestor(isPopup())).performClick()
-        firstPeriod.assert(hasText("Networks Lab"))
+        compose.onNodeWithTag("weekday_${destination.value}").performClick()
+        compose.onNodeWithTag("timetable_edit").performClick()
+        compose.onNodeWithTag("weekday_${destination.value}").assertIsSelected()
+        val firstPeriod = compose.onAllNodesWithTag("slot_cell").onFirst()
+        fun choose(label: String) {
+            firstPeriod.performScrollTo().performClick()
+            if (label == "Free") capture("period-course-picker", compose.onNode(isDialog()))
+            compose.onNode(hasText(label) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+            firstPeriod.assert(hasText(label))
+        }
+        choose("Networks Lab")
+        choose("Free")
+        choose("Networks Lab")
+        swipeBack()
+        compose.onNodeWithText("Keep editing").performClick()
 
-        compose.onNodeWithTag("timetable_cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("timetable_cancel").performClick()
         compose.onNodeWithText("Discard timetable changes?").assertIsDisplayed()
         capture("timetable-discard-dialog", compose.onNode(isDialog()))
         compose.onNodeWithText("Keep editing").performClick()
@@ -575,7 +650,253 @@ class V1UiTest {
 
         compose.onNodeWithTag("tab_settings").performClick()
         compose.onNodeWithText("Discard").performClick()
-        compose.onNodeWithText("Theme").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("System").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun redesignScreensAndRepeatTap(): Unit = runBlocking {
+        compose.waitUntil(15_000) { exists("mark_all") }
+        val first = repo.observeDay(semesterId, today).first().groups.first().cells.first().session!!
+        val tag = "period_${first.id}_present"
+        repeat(2) { attempt ->
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag(tag) and if (attempt == 0) isSelected() else isNotSelected())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        assertFalse(repo.observeDay(semesterId, today).first().groups.first().cells.first().session!!.recorded)
+        for ((name, attended) in listOf("Database Management Systems" to 19L,
+            "Graph Theory" to 17L, "Formal Languages and Automata Theory" to 18L)) {
+            val id = UUID.randomUUID()
+            repo.addCourse(semesterId, CourseSetup(id, CourseInput(name, CourseType.THEORY),
+                OpeningBalance(id, today, 20, attended, 0)))
+        }
+        for (theme in listOf("LIGHT", "DARK")) {
+            repo.updatePreferences(theme, true, false, 1140)
+            for ((tab, marker) in listOf("today" to "day_title", "courses" to "courses_list",
+                "calendar" to "calendar_list", "settings" to "open_about")) {
+                compose.onNodeWithTag("tab_$tab").performClick()
+                compose.waitUntil(10_000) { exists(marker) }
+                compose.waitForIdle()
+                if (tab == "courses") {
+                    compose.onNodeWithText("Formal Languages and Automata Theory").assertIsDisplayed()
+                    compose.onNodeWithText(percentOf(17, 20)).assertIsDisplayed()
+                }
+                capture("redesign-$tab-${theme.lowercase()}")
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun largeTextWithAnimationsDisabled() {
+        val activity = compose.activity
+        val resolver = activity.contentResolver
+        val key = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        val original = android.provider.Settings.Global.getFloat(resolver, key, 1f)
+        try {
+            android.provider.Settings.Global.putFloat(resolver, key, 0f)
+            compose.runOnUiThread {
+                val model = androidx.lifecycle.ViewModelProvider(activity)[AppViewModel::class.java]
+                activity.setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+                        NinetyTheme(dark = false) {
+                            check(LocalReducedMotion.current && LocalDensity.current.fontScale == 1.3f)
+                            NinetyApp(model)
+                        }
+                    }
+                }
+            }
+            for ((tab, marker) in listOf("today" to "day_title", "courses" to "courses_list",
+                "calendar" to "calendar_list", "settings" to "open_about")) {
+                compose.waitUntil(15_000) { exists("tab_$tab") }
+                compose.onNodeWithTag("tab_$tab").performClick()
+                compose.waitUntil(10_000) { exists(marker) }
+                compose.onNodeWithTag(marker).assertExists()
+                capture("large-$tab")
+            }
+        } finally {
+            android.provider.Settings.Global.putFloat(resolver, key, original)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun secondaryScreensInBothThemes(): Unit = runBlocking {
+        compose.waitUntil(15_000) { exists("mark_all") }
+        for (mode in listOf("light", "dark")) {
+            repo.updatePreferences(mode.uppercase(), true, false, 1140)
+            compose.onNodeWithTag("tab_courses").performClick()
+            compose.waitUntil(10_000) { exists("course_row_$labId") || exists("course_detail") }
+            if (!exists("course_detail")) compose.onNodeWithTag("course_row_$labId").performClick()
+            compose.waitUntil(10_000) { exists("course_detail") }
+            capture("course-detail-$mode")
+            compose.onNodeWithTag("course_rename").performClick()
+            capture("course-form-$mode", compose.onNode(isDialog()))
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithTag("course_balance").performScrollTo().performClick()
+            capture("course-balance-$mode", compose.onNode(isDialog()))
+            compose.onNodeWithText("Cancel").performScrollTo().performClick()
+            compose.onNodeWithTag("tab_settings").performClick()
+            compose.waitUntil(10_000) { exists("open_about") }
+            compose.onNodeWithTag("open_about").performScrollTo().performClick()
+            compose.onNodeWithTag("about_rules").performScrollTo().performClick()
+            capture("about-$mode", compose.onNode(isDialog()))
+            compose.onNodeWithContentDescription("Back").performClick()
+            openSemester()
+            compose.waitUntil(10_000) { exists("semester_lifecycle_$semesterId") }
+            capture("semester-$mode")
+            compose.onNodeWithText("Edit semester").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithText("Semester name").assertExists()
+            capture("semester-edit-$mode", compose.onNode(isDialog()))
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithTag("tab_settings").performClick()
+            compose.waitUntil(10_000) { exists("open_about") }
+            compose.onNodeWithTag("tab_today").performClick()
+            compose.waitUntil(10_000) { exists("day_title") }
+            compose.onNodeWithTag("day_title").performClick()
+            compose.onNodeWithContentDescription("Year").assertExists()
+            capture("date-wheel-$mode", compose.onNode(isDialog()))
+            compose.onNodeWithText("Cancel").performClick()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w410dp-h908dp-xhdpi")
+    fun homeScheduleInBothThemes(): Unit = runBlocking {
+        compose.waitUntil(15_000) { exists("mark_all") }
+        compose.onNodeWithTag("semester_switcher").assertDoesNotExist()
+        compose.onNodeWithTag("day_progress").assertDoesNotExist()
+        for (mode in listOf("LIGHT", "DARK")) {
+            repo.updatePreferences(mode, true, false, 1140)
+            compose.onNodeWithText("Mark all present").assertIsDisplayed()
+            compose.onNodeWithText("Operating Systems").assertIsDisplayed()
+            capture("home-${mode.lowercase()}")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun floatingNavigationClearsLastCard() {
+        compose.waitUntil(15_000) { exists("tab_courses") }
+        val tab = compose.onNodeWithTag("tab_courses")
+        tab.performClick()
+        compose.waitUntil(10_000) { exists("courses_list") }
+        compose.onNodeWithTag("semester_switcher").assertDoesNotExist()
+        val list = compose.onNodeWithTag("courses_list")
+        assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom > tab.fetchSemanticsNode().boundsInRoot.bottom)
+        capture("island-scrolling")
+        list.performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("courses-top-fade")
+        val last = compose.onNodeWithTag("open_timetable").assertIsDisplayed()
+        assertTrue(last.fetchSemanticsNode().boundsInRoot.bottom < tab.fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test fun firstLaunchCreatesSemester() {
+        compose.waitUntil(15_000) { exists("semester_name") }
+        compose.onNodeWithTag("setup_restore").assertIsDisplayed()
+        compose.onNodeWithTag("semester_name").performTextInput("Semester 4")
+        compose.onNodeWithTag("setup_action").performClick()
+        compose.onNodeWithTag("draft_name").performTextInput("Databases")
+        compose.onNodeWithTag("draft_name").performImeAction()
+        compose.onNodeWithTag("draft_name").performTextInput("databases")
+        compose.onNodeWithTag("add_course").assertIsNotEnabled()
+        compose.onNodeWithTag("draft_name").performTextReplacement("Networks Lab")
+        compose.onNodeWithText("Lab").performClick()
+        compose.onNodeWithTag("setup_action").performClick()
+        compose.onAllNodesWithTag("setup_slot").onFirst().performClick()
+        compose.onNodeWithText("Networks Lab").performClick()
+        compose.onNodeWithTag("setup_action").performClick()
+        compose.onNodeWithText("2 courses").assertIsDisplayed()
+        compose.onNodeWithText("1 period a week").assertIsDisplayed()
+        compose.onNodeWithTag("setup_action").performClick()
+        compose.waitUntil(15_000) { exists("day_title") }
+        compose.onNodeWithTag("tab_today").assertIsSelected()
+        compose.onNodeWithTag("tab_courses").performClick()
+        compose.waitUntil(10_000) { exists("courses_list") }
+        compose.onNodeWithText("Databases").assertIsDisplayed()
+        compose.onNodeWithText("Networks Lab").assertIsDisplayed()
+    }
+
+    @Test fun mainTabsSwipeInNavbarOrder() {
+        compose.waitUntil(15_000) { exists("day_title") }
+        val pager = compose.onNodeWithTag("main_pager")
+        fun verify(tab: String, tag: String) {
+            compose.waitForIdle()
+            compose.onNodeWithTag("tab_$tab").assertIsSelected()
+            compose.waitUntil(10_000) { exists(tag) }
+            compose.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        pager.performTouchInput {
+            down(center.copy(x = width * .85f))
+            moveTo(center.copy(x = width * .38f), 220)
+        }
+        compose.waitUntil(10_000) { exists("courses_list") }
+        capture("tabs-mid-swipe")
+        compose.onNodeWithTag("day_title").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("courses_list").fetchSemanticsNode().positionInRoot.x > 0f)
+        pager.performTouchInput {
+            moveTo(center.copy(x = width * .1f), 120)
+            up()
+        }
+        verify("courses", "courses_list")
+        pager.performTouchInput { swipeLeft() }
+        verify("calendar", "calendar_list")
+        pager.performTouchInput { swipeLeft() }
+        verify("settings", "open_about")
+        pager.performTouchInput { swipeRight() }
+        verify("calendar", "calendar_list")
+        compose.onNodeWithTag("tab_today").performClick()
+        verify("today", "day_title")
+        compose.onNodeWithTag("tab_settings").performClick()
+        verify("settings", "open_about")
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        fun swipe(progress: Float) = androidx.activity.BackEventCompat(0f, 0f, progress,
+            androidx.activity.BackEventCompat.EDGE_LEFT)
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(swipe(0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(swipe(.95f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        verify("settings", "open_about")
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        verify("today", "day_title")
+    }
+
+    @Test fun courseBackGestureAndTabReturn() {
+        compose.waitUntil(15_000) { exists("tab_courses") }
+        compose.onNodeWithTag("tab_courses").performClick()
+        val row = "course_row_$labId"
+        compose.waitUntil(10_000) { exists(row) }
+        compose.onNodeWithTag(row).performClick()
+        compose.waitUntil(10_000) { exists("course_detail") }
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        fun swipe(progress: Float) = androidx.activity.BackEventCompat(0f, 0f, progress,
+            androidx.activity.BackEventCompat.EDGE_LEFT)
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(swipe(0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(swipe(.5f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("course_detail").assertExists()
+        compose.onNodeWithTag("courses_list").assertExists()
+        capture("course-back-midpoint")
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        compose.waitUntil(10_000) { exists("course_detail") && !exists("courses_list") }
+        compose.onNodeWithTag("tab_calendar").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("tab_courses").performClick()
+        compose.waitUntil(10_000) { exists(row) }
+        compose.onNodeWithTag("course_detail").assertDoesNotExist()
+        compose.onNodeWithTag(row).performClick()
+        compose.waitUntil(10_000) { exists("course_detail") }
+        fun rightSwipe(progress: Float) = androidx.activity.BackEventCompat(0f, 0f, progress,
+            androidx.activity.BackEventCompat.EDGE_RIGHT)
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(rightSwipe(0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(rightSwipe(.5f)) }
+        compose.waitForIdle()
+        capture("course-back-right")
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { exists(row) && !exists("course_detail") }
     }
 
     private fun openSemester() {

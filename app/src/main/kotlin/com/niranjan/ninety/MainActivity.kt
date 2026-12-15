@@ -15,6 +15,17 @@ import com.niranjan.ninety.ui.NinetyApp
 import com.niranjan.ninety.ui.designsystem.NinetyTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val display = window.decorView.display ?: return
+        val current = display.mode
+        val peak = display.supportedModes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }.maxOfOrNull { it.refreshRate } ?: return
+        // Request the fastest rate at the current resolution. Android retains power/thermal control.
+        window.attributes = window.attributes.apply { preferredRefreshRate = peak }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -33,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            NinetyTheme(dark = dark) {
+            NinetyTheme(dark = dark, hapticsEnabled = state.loaded && state.settings.haptics) {
                 NinetyApp(model)
             }
         }

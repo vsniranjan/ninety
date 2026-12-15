@@ -6,14 +6,18 @@ Ninety is an offline Android attendance tracker for college timetables with a **
 
 Open the [latest GitHub release](https://github.com/vsniranjan/ninety/releases/latest), download the `Ninety-*.apk` file under **Assets**, and open it on your phone. Ninety requires Android 8.0 or later.
 
-If you already use a development build, export your data from **Settings → Backup** before switching. If Android reports a signing conflict, uninstall the development build only after confirming that you saved the backup. Install the release and restore the backup from Settings.
+If you already use a development build, export your data from **Settings → Save backup** before switching. If Android reports a signing conflict, uninstall the development build only after confirming that you saved the backup. Install the release and choose **Restore backup** on the welcome screen.
 
 ## What you can do
 
 - Set up a semester, courses, and a weekly timetable. Enter opening balances if you start tracking partway through the semester.
 - Mark the whole day present, log individual periods, or expand a lab to mark its periods separately. Duty leave earns attendance credit when recorded.
 - Catch up on unmarked days in the calendar, record holidays, copy a weekday's timetable to a special date, or add extra classes.
-- Check each course's totals, set an optional reminder, undo recent changes, and export or restore a JSON backup.
+- Check each course's totals, set an optional reminder, undo a new mark from its confirmation, and export or restore a JSON backup.
+
+## Finding your way around
+
+Swipe between Today, Courses, Calendar, and Settings, or tap the bottom bar. Open **Calendar → Timetable** to assign a course to a period. Choose **Free** to clear it. For older semesters, open **Settings → Semesters**, pick one, and tap **View records**.
 
 ## Screenshots
 
@@ -21,6 +25,11 @@ These screenshots show a synthetic semester from the app's automated UI tests.
 
 <p>
   <img src="docs/screenshots/today.png" width="240" alt="Today screen with a weekday timetable and quick attendance controls" />
+  <img src="docs/screenshots/courses.png" width="240" alt="Course attendance rings" />
+  <img src="docs/screenshots/calendar.png" width="240" alt="Calendar with attendance rings and timetable shortcut" />
+</p>
+<p>
+  <img src="docs/screenshots/setup.png" width="240" alt="Semester setup with backup restore" />
   <img src="docs/screenshots/timetable.png" width="240" alt="Weekly timetable editor with a list of course assignments by period" />
 </p>
 
@@ -56,4 +65,4 @@ The app writes backup format 3. During migration from database schema 3 to 4, ol
 
 ## Licensing
 
-The app source has no open-source license. The bundled D-DIN fonts use the [SIL Open Font License 1.1](app/src/main/res/raw/d_din_license.txt).
+The app source has no open-source license. The bundled Nunito fonts use the [SIL Open Font License 1.1](app/src/main/res/raw/nunito_license.txt).

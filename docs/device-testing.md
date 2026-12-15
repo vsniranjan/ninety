@@ -28,4 +28,4 @@ With `--allow-ui-fixtures`, the app journey creates a named `Device Test …` se
 
 ## Updating README screenshots
 
-Run `./gradlew :app:testDebugUnitTest` from a clean checkout. [V1UiTest](../app/src/test/kotlin/com/niranjan/ninety/ui/V1UiTest.kt) saves `today-ready.png` and `timetable-editor.png` in `app/build/qa/v1/`. Review the captures before replacing the README images. Use synthetic data for public screenshots and issue attachments.
+Run `./gradlew :app:testDebugUnitTest` from a clean checkout. [V1UiTest](../app/src/test/kotlin/com/niranjan/ninety/ui/V1UiTest.kt) saves `home-dark.png`, `redesign-courses-dark.png`, `redesign-calendar-dark.png`, and `timetable-editor.png` in `app/build/qa/v1/`. The setup tests save `welcome-light.png` in `app/build/qa/onboarding/`. Review the captures before replacing the README images. Use synthetic data for public screenshots and issue attachments.

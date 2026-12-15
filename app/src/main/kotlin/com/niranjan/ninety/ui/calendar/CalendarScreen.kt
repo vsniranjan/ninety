@@ -1,5 +1,12 @@
 package com.niranjan.ninety.ui.calendar
 
+import com.niranjan.ninety.ui.designsystem.LocalIslandInset
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,7 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,11 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
@@ -43,8 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.DaySummary
@@ -54,7 +57,6 @@ import com.niranjan.ninety.ui.day.CalendarAttendanceSheet
 import com.niranjan.ninety.ui.designsystem.ActionRow
 import com.niranjan.ninety.ui.designsystem.ActionIcon
 import com.niranjan.ninety.ui.designsystem.BackToTodayButton
-import com.niranjan.ninety.ui.designsystem.CapsText
 import com.niranjan.ninety.ui.designsystem.NinetyCard
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.SectionLabel
@@ -69,7 +71,7 @@ import java.util.Locale
 import java.util.UUID
 
 @Composable
-fun CalendarScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, onOpenDay: (LocalDate) -> Unit) {
+fun CalendarScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, onTimetable: () -> Unit, onOpenDay: (LocalDate) -> Unit) {
     val model = ninetyViewModel<CalendarViewModel>(key = "calendar-$semesterId-$semesterStart-$today") {
         CalendarViewModel(it.repository, semesterId, semesterStart, today)
     }
@@ -78,50 +80,67 @@ fun CalendarScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate,
     val incomplete by model.incomplete.collectAsStateWithLifecycle()
     val byDate = days.associateBy { it.date }
     var selectedEpochDay by rememberSaveable(semesterId) { mutableStateOf<Long?>(null) }
+    var direction by remember { mutableIntStateOf(0) }
+    val feedback = LocalHaptics.current
     val openAttendance: (LocalDate) -> Unit = { selectedEpochDay = it.toEpochDay() }
 
-    LazyColumn(Modifier.fillMaxSize().testTag("calendar_list"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+    Column {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Metrics.gap24, vertical = Metrics.gap4),
                 verticalAlignment = Alignment.CenterVertically) {
-                ActionIcon(R.drawable.ic_back, stringResource(R.string.previous_month), { model.moveMonth(-1) },
-                    modifier = Modifier.testTag("month_prev"), enabled = month > YearMonth.from(semesterStart))
-                CapsText(monthLabel(month), style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center)
-                ActionIcon(R.drawable.ic_forward, stringResource(R.string.next_month), { model.moveMonth(1) },
-                    modifier = Modifier.testTag("month_next"))
+                Text(monthLabel(month), style = TypeTokens.title, modifier = Modifier.weight(1f))
+                ActionIcon(R.drawable.ic_back, stringResource(R.string.previous_month), { direction = -1; model.moveMonth(-1) },
+                    modifier = Modifier.testTag("month_prev"), enabled = month > YearMonth.from(semesterStart), feedback = Haptic.DaySelect)
+                Spacer(Modifier.width(Metrics.gap12))
+                ActionIcon(R.drawable.ic_forward, stringResource(R.string.next_month), { direction = 1; model.moveMonth(1) },
+                    modifier = Modifier.testTag("month_next"), feedback = Haptic.DaySelect)
             }
             if (month != YearMonth.from(today) && today >= semesterStart) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = Metrics.gap24), contentAlignment = Alignment.Center) {
                     BackToTodayButton(onClick = { model.showToday(today) }, modifier = Modifier.testTag("calendar_today"))
                 }
             }
         }
+        val listState = tabListState()
+        LazyColumn(Modifier.fillMaxSize().topFade(listState).testTag("calendar_list"),
+            state = listState,
+            contentPadding = PaddingValues(top = Metrics.gap12, bottom = Metrics.gap12 + LocalIslandInset.current),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MonthGrid(month, byDate, today, semesterStart, openAttendance)
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                Box(Modifier.pageEntry(month, direction)) {
+                    MonthGrid(month, byDate, today, semesterStart) { date ->
+                        feedback.play(Haptic.DaySelect)
+                        openAttendance(date)
+                    }
+                }
                 CalendarLegend()
             }
+        }
+
+        item(key = "timetable") {
+            ActionRow(R.drawable.ic_clock, stringResource(R.string.timetable), onTimetable,
+                modifier = Modifier.padding(horizontal = SpaceTokens.screenX).testTag("calendar_timetable"),
+                showChevron = true)
         }
 
         if (incomplete.isNotEmpty()) {
             item {
                 SectionLabel(stringResource(R.string.past_days_not_marked,
                     pluralStringResource(R.plurals.day_count, incomplete.size, incomplete.size)),
-                    Modifier.padding(horizontal = 24.dp))
+                    Modifier.padding(horizontal = Metrics.gap24))
             }
             items(incomplete, key = { it.date.toEpochDay() }) { day ->
                 val unmarked = day.total - day.recorded
                 ActionRow(R.drawable.ic_calendar, day.date.weekdayAndDate(), { openAttendance(day.date) },
-                    modifier = Modifier.padding(horizontal = 24.dp), showChevron = true,
+                    modifier = Modifier.padding(horizontal = Metrics.gap24), showChevron = true,
                     supportingText = pluralStringResource(R.plurals.course_unmarked_periods, unmarked, unmarked))
             }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(Metrics.gap24)) }
     }
 
+    }
     selectedEpochDay?.let { epochDay ->
         val date = LocalDate.ofEpochDay(epochDay)
         CalendarAttendanceSheet(semesterId, date,
@@ -144,11 +163,11 @@ private fun MonthGrid(month: YearMonth, days: Map<LocalDate, DaySummary>, today:
         repeat(lead) { add(null) }
         (1..month.lengthOfMonth()).forEach { add(month.atDay(it)) }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        val gridWidth = maxOf(maxWidth, 48.dp * 7)
-        Box(Modifier.horizontalScroll(rememberScrollState())) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = SpaceTokens.screenX)) {
+        val gridWidth = maxOf(maxWidth, SizeTokens.touchMin * 7)
+        Box(if (gridWidth > maxWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier) {
             NinetyCard(Modifier.width(gridWidth)) {
-                Column(Modifier.padding(vertical = 12.dp)) {
+                Column(Modifier.padding(vertical = Metrics.gap16, horizontal = Metrics.gap12)) {
                     Row(Modifier.fillMaxWidth()) {
                         (collegeWeekdays() + listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)).forEach { day ->
                             Text(day.getDisplayName(TextStyle.NARROW, LocalLocale.current.platformLocale),
@@ -157,11 +176,11 @@ private fun MonthGrid(month: YearMonth, days: Map<LocalDate, DaySummary>, today:
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Metrics.gap8))
                     cells.chunked(7).forEach { week ->
                         Row(Modifier.fillMaxWidth()) {
                             week.forEach { date ->
-                                Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                                Box(Modifier.weight(1f).height(SizeTokens.calendarDay), contentAlignment = Alignment.Center) {
                                     if (date != null) DayCell(date, days[date], today, date >= semesterStart, onOpenDay)
                                 }
                             }
@@ -179,19 +198,22 @@ private enum class CalendarMark { MARKED, INCOMPLETE, HOLIDAY, DIFFERENT_TIMETAB
 @Composable
 private fun CalendarLegend() {
     FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Metrics.gap24),
+        maxItemsInEachRow = 2,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap12),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap12),
     ) {
         for ((mark, label) in listOf(
             CalendarMark.MARKED to R.string.calendar_marked,
-            CalendarMark.INCOMPLETE to R.string.not_marked,
+            CalendarMark.INCOMPLETE to R.string.calendar_incomplete,
             CalendarMark.HOLIDAY to R.string.holiday,
             CalendarMark.DIFFERENT_TIMETABLE to R.string.calendar_different_timetable,
         )) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Metrics.gap6),
                 verticalAlignment = Alignment.CenterVertically) {
-                CalendarMarker(mark, markColor(mark))
+                Box(Modifier.size(Metrics.gap16), contentAlignment = Alignment.Center) {
+                    CalendarMarker(mark, markColor(mark), Modifier.fillMaxSize())
+                }
                 Text(stringResource(label), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -202,38 +224,36 @@ private fun CalendarLegend() {
 @Composable
 private fun markColor(mark: CalendarMark): Color = when (mark) {
     CalendarMark.MARKED -> MaterialTheme.colorScheme.primary
-    CalendarMark.INCOMPLETE -> MaterialTheme.colorScheme.error
+    CalendarMark.INCOMPLETE -> LocalPalette.current.warn
+    CalendarMark.DIFFERENT_TIMETABLE -> LocalPalette.current.accent
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
 private fun CalendarMarker(mark: CalendarMark, color: Color, modifier: Modifier = Modifier) {
-    if (mark == CalendarMark.HOLIDAY) {
-        Text(stringResource(R.string.calendar_holiday_symbol), modifier,
-            style = MaterialTheme.typography.labelSmall, color = color,
-            textDecoration = TextDecoration.LineThrough)
-    } else {
-        Canvas(modifier.size(8.dp)) {
-            when (mark) {
-                CalendarMark.MARKED -> drawCircle(color)
-                CalendarMark.INCOMPLETE -> {
-                    val stroke = 1.5.dp.toPx()
-                    drawCircle(color, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
-                }
-                CalendarMark.DIFFERENT_TIMETABLE -> drawPath(Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width, size.height)
-                    close()
-                }, color)
-                CalendarMark.HOLIDAY -> Unit
-            }
+    Canvas(modifier) {
+        val stroke = Metrics.markerStroke.toPx()
+        val diameter = size.minDimension - stroke
+        val origin = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+        val bounds = Size(diameter, diameter)
+        val segments = when (mark) {
+            CalendarMark.MARKED -> 1
+            CalendarMark.INCOMPLETE -> 4
+            CalendarMark.HOLIDAY -> 12
+            CalendarMark.DIFFERENT_TIMETABLE -> 2
+        }
+        val step = 360f / segments
+        val sweep = if (segments == 1) step else step * .65f
+        repeat(segments) { segment ->
+            drawArc(color, -90f + segment * step, sweep, false,
+                topLeft = origin, size = bounds, style = Stroke(stroke))
         }
     }
 }
 
+
 @Composable
-private fun DayCell(date: LocalDate, summary: DaySummary?, today: LocalDate, enabled: Boolean, onOpenDay: (LocalDate) -> Unit) {
+internal fun DayCell(date: LocalDate, summary: DaySummary?, today: LocalDate, enabled: Boolean, onOpenDay: (LocalDate) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val weekend = date.dayOfWeek in listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
     val holiday = summary?.holiday == true
@@ -245,11 +265,6 @@ private fun DayCell(date: LocalDate, summary: DaySummary?, today: LocalDate, ena
         summary?.incomplete == true -> CalendarMark.INCOMPLETE
         else -> null
     }
-    val background = when {
-        isToday -> colors.primary
-        holiday -> colors.tertiaryContainer
-        else -> Color.Transparent
-    }
     val status = stringResource(when (mark) {
         CalendarMark.HOLIDAY -> R.string.holiday
         CalendarMark.MARKED -> R.string.all_periods_marked
@@ -260,30 +275,25 @@ private fun DayCell(date: LocalDate, summary: DaySummary?, today: LocalDate, ena
         stringResource(R.string.calendar_status_with_timetable, status)
     } else status
     Box(
-        Modifier.size(NinetyDimensions.touchTarget).clip(NinetyDimensions.pill).background(background)
+        Modifier.size(SizeTokens.touchMin, SizeTokens.calendarDay)
             .clickable(enabled = enabled, role = Role.Button) { onOpenDay(date) }
             .testTag("day_cell_$date").semantics {
                 contentDescription = date.long()
                 stateDescription = description
+                selected = isToday
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium,
-            color = when {
-                !enabled -> colors.onSurface.copy(alpha = 0.38f)
-                isToday -> colors.onPrimary
-                holiday || weekend -> colors.onSurfaceVariant
-                else -> colors.onSurface
-            },
-            textDecoration = if (holiday) TextDecoration.LineThrough else null)
-        if (mark != null && mark != CalendarMark.HOLIDAY) {
-            CalendarMarker(mark, if (isToday) colors.onPrimary else markColor(mark),
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
+        Box(Modifier.size(SizeTokens.calendarNumber)
+            .neumorphic(if (isToday) Depth.R1 else Depth.Flat, CircleShape), contentAlignment = Alignment.Center) {
+            Text(date.dayOfMonth.toString(), style = TypeTokens.bodyStrong,
+                color = when { !enabled -> colors.onSurfaceVariant; isToday -> colors.primary; else -> colors.onSurface })
         }
+        if (mark != null) CalendarMarker(mark, markColor(mark),
+            Modifier.size(SizeTokens.calendarNumber))
         if (differentTimetable) {
             CalendarMarker(CalendarMark.DIFFERENT_TIMETABLE,
-                if (isToday) colors.onPrimary else markColor(CalendarMark.DIFFERENT_TIMETABLE),
-                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
+                markColor(CalendarMark.DIFFERENT_TIMETABLE), Modifier.size(SizeTokens.touchMin))
         }
     }
 }

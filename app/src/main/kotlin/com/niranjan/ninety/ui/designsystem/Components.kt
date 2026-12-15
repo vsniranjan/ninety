@@ -1,11 +1,17 @@
 package com.niranjan.ninety.ui.designsystem
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,72 +24,42 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTooltipState
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.niranjan.ninety.R
 import com.niranjan.ninety.domain.AttendanceOutcome
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 @Composable
 fun NinetyCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CardDefaults.cardColors(containerColor = scheme.surface)
-    val border = BorderStroke(NinetyDimensions.hairline, scheme.outlineVariant)
-    if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = NinetyDimensions.panel,
-            colors = colors, border = border) { content() }
-    } else {
-        Card(modifier = modifier, shape = NinetyDimensions.panel, colors = colors, border = border) { content() }
-    }
+    val shape = NinetyDimensions.panel
+    Column(if (onClick == null) modifier.neumorphic(Depth.R3, shape)
+        else modifier.softClick(Depth.R2, shape, action = onClick)) { content() }
 }
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    CapsText(text, style = MaterialTheme.typography.titleSmall,
+    LabelText(text, style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier)
 }
@@ -113,7 +89,6 @@ fun OutcomeChip(outcome: AttendanceOutcome, modifier: Modifier = Modifier,
             MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.does_not_count))
         else -> chipStyle(outcome)
     }
-    val background by animateColorAsState(style.background, tween(180), label = "Outcome")
     val icon = when {
         cancelled -> R.drawable.ic_close
         !counting -> R.drawable.ic_minus
@@ -129,23 +104,21 @@ fun OutcomeChip(outcome: AttendanceOutcome, modifier: Modifier = Modifier,
         AttendanceOutcome.UNRECORDED -> periodLabel == null
         AttendanceOutcome.DUTY_LEAVE -> true
     }
-    Surface(color = background, shape = NinetyDimensions.pill,
-        border = BorderStroke(NinetyDimensions.hairline, if (!counting && !cancelled)
-            MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
+    Box(
         modifier = when {
             periodLabel != null -> modifier.clearAndSetSemantics { contentDescription = "$periodLabel, ${style.label}" }
             showLabel -> modifier
             else -> modifier.semantics { contentDescription = style.label }
-        }) {
-        val pad = if (periodLabel == null) NinetyDimensions.small else 6.dp
-        Row(Modifier.padding(horizontal = pad, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        }.neumorphic(Depth.I2, CircleShape)) {
+        val pad = if (periodLabel == null) NinetyDimensions.small else Metrics.gap6
+        Row(Modifier.padding(horizontal = pad, vertical = Metrics.gap6), verticalAlignment = Alignment.CenterVertically) {
             if (periodLabel != null) Text(periodLabel, style = MaterialTheme.typography.labelSmall,
-                color = style.foreground, modifier = Modifier.padding(end = 4.dp))
+                color = style.foreground, modifier = Modifier.padding(end = Metrics.gap4))
             Icon(painterResource(icon), contentDescription = null,
-                tint = style.foreground, modifier = Modifier.size(if (periodLabel == null) 18.dp else 16.dp))
+                tint = style.foreground, modifier = Modifier.size(if (periodLabel == null) Metrics.gap18 else Metrics.gap16))
             if (showLabel) {
                 Text(style.label, style = MaterialTheme.typography.labelSmall, color = style.foreground,
-                    modifier = Modifier.padding(start = 4.dp))
+                    modifier = Modifier.padding(start = Metrics.gap4))
             }
         }
     }
@@ -155,24 +128,35 @@ fun OutcomeChip(outcome: AttendanceOutcome, modifier: Modifier = Modifier,
 fun AttendanceBar(credited: Long, conducted: Long, modifier: Modifier = Modifier) {
     val fraction = if (conducted <= 0) 0f else (credited.toFloat() / conducted).coerceIn(0f, 1f)
     val meets = conducted > 0 && 10 * credited >= 9 * conducted
-    LinearProgressIndicator(
-        progress = { fraction },
-        modifier = modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-        color = if (meets) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-    )
+    var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val bar = remember { androidx.compose.animation.core.Animatable(if (shown) fraction else 0f) }
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(fraction, reduced) {
+        val duration = if (shown) Motion.slow else Motion.bar
+        shown = true
+        if (reduced) bar.snapTo(fraction)
+        else bar.animateTo(fraction, tween(duration, easing = Motion.decelerate))
+    }
+    val progress = bar.value
+    Box(modifier.fillMaxWidth().height(SizeTokens.bar).neumorphic(Depth.I1, CircleShape)) {
+        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(
+            if (meets) LocalPalette.current.accent else LocalPalette.current.warn, CircleShape))
+    }
 }
 
 @Composable
 fun EmptyState(title: String, modifier: Modifier = Modifier, tag: String = "empty",
     actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Column(modifier.fillMaxWidth().padding(vertical = 32.dp),
+    Column(modifier.fillMaxWidth().padding(vertical = Metrics.travel),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CapsText(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap10)) {
+        Box(Modifier.size(Metrics.emptyIcon).neumorphic(Depth.R2, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_courses), null, Modifier.size(Metrics.emptyGlyph), LocalPalette.current.mute)
+        }
+        LabelText(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag(tag),
             textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(actionLabel) }
+            GhostButton(onClick = onAction, modifier = Modifier.heightIn(min = Metrics.target)) { Text(actionLabel) }
         }
     }
 }
@@ -180,15 +164,15 @@ fun EmptyState(title: String, modifier: Modifier = Modifier, tag: String = "empt
 @Composable
 fun ConfirmDialog(title: String, body: String?, confirm: String, destructive: Boolean = false,
     onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    NinetyAlertDialog(onDismissRequest = onDismiss, title = { CapsText(title) },
+    NinetyAlertDialog(onDismissRequest = onDismiss, title = { LabelText(title) },
         text = if (body == null) null else ({ Text(body, style = MaterialTheme.typography.bodyMedium) }),
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_action")) {
+            GhostButton(onClick = onConfirm, feedback = if (destructive) Haptic.Destructive else Haptic.TapSoft, modifier = Modifier.testTag("confirm_action")) {
                 Text(confirm, color = if (destructive) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        dismissButton = { GhostButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** Modal date picker returning a LocalDate; keeps text input out of forms. */
@@ -201,37 +185,8 @@ fun NinetyDatePicker(initial: LocalDate, onPicked: (LocalDate) -> Unit, onDismis
         maxDate != null && initial > maxDate -> maxDate
         else -> initial
     }
-    val selectableDates = remember(minDate, maxDate) {
-        object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val date = utcTimeMillis.toPickerDate()
-                return (minDate == null || date >= minDate) && (maxDate == null || date <= maxDate)
-            }
-
-            override fun isSelectableYear(year: Int): Boolean =
-                (minDate == null || year >= minDate.year) && (maxDate == null || year <= maxDate.year)
-        }
-    }
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        selectableDates = selectableDates)
-    val selected = state.selectedDateMillis?.takeIf(selectableDates::isSelectableDate)
-    DatePickerDialog(onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge, tonalElevation = 0.dp,
-        colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        confirmButton = {
-            TextButton(onClick = { selected?.let { onPicked(it.toPickerDate()) } }, enabled = selected != null) {
-                Text(stringResource(R.string.ok))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    ) {
-        DatePicker(state = state)
-    }
+    DateWheel(initialDate, minDate, maxDate, onDismiss, onPicked)
 }
-
-private fun Long.toPickerDate(): LocalDate =
-    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
 @Composable
 fun FieldButton(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier,
@@ -240,7 +195,7 @@ fun FieldButton(label: String, value: String, onClick: () -> Unit, modifier: Mod
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         Text(label, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onClick, modifier = Modifier.padding(top = 2.dp)) {
+        GhostButton(onClick = onClick, modifier = Modifier.padding(top = Metrics.focusWidth)) {
             Text(value, style = MaterialTheme.typography.bodyLarge)
         }
     }
@@ -250,11 +205,11 @@ fun FieldButton(label: String, value: String, onClick: () -> Unit, modifier: Mod
 @Composable
 fun ChoiceRow(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit,
     modifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap8),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
         options.forEach { (value, label) ->
             NinetyChoiceChip(selected = selected == value, onClick = { onSelect(value) },
-                label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
+                label = { Text(label) }, modifier = Modifier.heightIn(min = Metrics.target))
         }
     }
 }
@@ -262,15 +217,15 @@ fun ChoiceRow(options: List<Pair<String, String>>, selected: String, onSelect: (
 
 /** A labelled action with enough room for the label to wrap on compact screens. */
 @Composable
-fun ActionRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit,
+internal fun ActionRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, showChevron: Boolean = false, supportingText: String? = null,
-    enabled: Boolean = true) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    enabled: Boolean = true, feedback: Haptic = Haptic.TapSoft) {
+    Row(modifier.fillMaxWidth().heightIn(min = Metrics.target)
+        .softClick(Depth.R1, NinetyDimensions.panel, enabled, feedback = feedback, action = onClick)
         .padding(horizontal = NinetyDimensions.small, vertical = NinetyDimensions.small),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(Metrics.gap22),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelLarge,
@@ -281,32 +236,29 @@ fun ActionRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit,
         }
         if (showChevron) {
             Icon(painterResource(R.drawable.ic_forward), contentDescription = null,
-                modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                modifier = Modifier.size(Metrics.gap18), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActionIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit,
+internal fun ActionIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(label) } }, state = rememberTooltipState()) {
-        IconButton(onClick = onClick, modifier = modifier.size(NinetyDimensions.touchTarget), enabled = enabled) {
-            Icon(painterResource(icon), contentDescription = label,
-                tint = if (enabled) tint else tint.copy(alpha = 0.38f), modifier = Modifier.size(22.dp))
-        }
+    tint: Color = MaterialTheme.colorScheme.onSurface, feedback: Haptic? = Haptic.TapSoft) {
+    Box(modifier.size(SizeTokens.iconButton).softClick(enabled = enabled, feedback = feedback, action = onClick),
+        contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), label, Modifier.size(Metrics.gap22), tint)
     }
 }
 
 @Composable
-fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    @DrawableRes icon: Int = R.drawable.ic_check, enabled: Boolean = true) {
-    GhostButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 52.dp)) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+internal fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ic_check, enabled: Boolean = true, feedback: Haptic = Haptic.TapSoft) {
+    GhostButton(onClick = onClick, enabled = enabled, feedback = feedback, modifier = modifier.heightIn(min = Metrics.button)) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(Metrics.gap20))
         Spacer(Modifier.width(NinetyDimensions.small))
-        CapsText(text, textAlign = TextAlign.Center)
+        LabelText(text, textAlign = TextAlign.Center)
     }
 }
 
@@ -314,28 +266,33 @@ fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun PeriodProgress(recorded: Int, total: Int, modifier: Modifier = Modifier,
     description: String = pluralStringResource(R.plurals.period_progress, total, recorded, total)) {
-    Row(modifier.fillMaxWidth().semantics {
+    FlowRow(modifier.fillMaxWidth().semantics {
         progressBarRangeInfo = ProgressBarRangeInfo(recorded.toFloat(), 0f..total.coerceAtLeast(1).toFloat())
         stateDescription = description
-    }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        val visible = total.coerceIn(1, 24)
+    }, horizontalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
+        val visible = total.coerceAtLeast(1)
         repeat(visible) { index ->
             val filled = (index + 1).toFloat() / visible <= recorded.toFloat() / total.coerceAtLeast(1)
             val color by animateColorAsState(if (filled) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant, tween(180), label = "Period marker")
-            Box(Modifier.weight(1f).height(NinetyDimensions.tight)
-                .background(color, NinetyDimensions.field))
+                else MaterialTheme.colorScheme.outlineVariant, tween(Motion.base), label = "Period marker")
+            val scale by androidx.compose.animation.core.animateFloatAsState(if (filled) 1f else .6f,
+                tween(Motion.base, easing = Motion.spring))
+            Box(Modifier.size(SizeTokens.dot).graphicsLayer {
+                scaleX = if (filled) scale else 1f
+                scaleY = scaleX
+            }.background(color, CircleShape))
         }
     }
 }
 
 
 @Composable
-fun SettingSwitch(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+fun SettingSwitch(label: String, checked: Boolean, enabled: Boolean = true, accessory: @Composable (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = SizeTokens.listRow),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        val toggle = toggleFeedback(onChange)
+        Text(label, Modifier.weight(1f).clickable(enabled = enabled) { toggle(!checked) }, style = TypeTokens.bodyStrong)
+        accessory?.invoke()
+        SoftSwitch(checked, enabled, label, onChange)
     }
 }

@@ -50,14 +50,6 @@ class TimetableViewModel(private val repository: NinetyRepository, private val s
         draft.value = draft.value?.with(day, slot, courseId)
     }
 
-    fun copyDay(from: DayOfWeek, to: DayOfWeek) {
-        val template = draft.value ?: return
-        val source = template.assignments[from].orEmpty()
-        val assignments = if (source.isEmpty()) template.assignments - to
-            else template.assignments + (to to source)
-        draft.value = WeekTemplate(assignments)
-    }
-
     fun setEffective(date: LocalDate) { effectiveFrom.value = date }
 
     fun cancelEditing() { draft.value = null }

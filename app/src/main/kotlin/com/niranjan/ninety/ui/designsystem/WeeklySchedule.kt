@@ -1,18 +1,22 @@
 package com.niranjan.ninety.ui.designsystem
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.niranjan.ninety.R
 import com.niranjan.ninety.domain.PeriodTimes
 import com.niranjan.ninety.domain.WeekTemplate
@@ -47,84 +50,50 @@ import java.util.UUID
 @Composable
 fun WeeklySchedule(template: WeekTemplate, names: Map<UUID, String>, editable: Boolean = true,
     slotTag: String = "slot_cell", initialWeekday: DayOfWeek = DayOfWeek.MONDAY,
-    onCopy: (from: DayOfWeek, to: DayOfWeek) -> Unit = { _, _ -> },
     onAssign: (DayOfWeek, Int, UUID?) -> Unit) {
+    val service = LocalHaptics.current
     var selectedDay by rememberSaveable { mutableIntStateOf(initialWeekday.value) }
-    var selectedCourse by rememberSaveable { mutableStateOf<String?>(null) }
-    val armedCourse = selectedCourse?.let(UUID::fromString)?.takeIf { editable && it in names }
     val day = DayOfWeek.of(selectedDay)
-    val railWidth = 44.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.75f)
+    val railWidth = Metrics.smallTarget * LocalDensity.current.fontScale.coerceIn(1f, 1.75f)
     Column(verticalArrangement = Arrangement.spacedBy(NinetyDimensions.medium)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(NinetyDimensions.small),
-            verticalArrangement = Arrangement.spacedBy(NinetyDimensions.tight)) {
-            collegeWeekdays().forEach { weekday ->
-                NinetyChoiceChip(selected = weekday == day, onClick = { selectedDay = weekday.value },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("weekday_${weekday.value}")
-                        .semantics { contentDescription = weekday.fullName() },
-                    label = { Text(weekday.shortName()) })
-            }
-        }
-        if (editable) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(NinetyDimensions.small)) {
-                Box(Modifier.weight(1f)) {
-                    if (names.isNotEmpty()) Text(stringResource(R.string.timetable_chip_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box {
-                    var copyMenu by remember(day) { mutableStateOf(false) }
-                    ActionIcon(R.drawable.ic_copy, stringResource(R.string.copy_timetable_from),
-                        onClick = { copyMenu = true })
-                    NinetyMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
-                        collegeWeekdays().filterNot { it == day }.forEach { source ->
-                            DropdownMenuItem(text = { Text(source.fullName()) }, onClick = {
-                                copyMenu = false
-                                onCopy(source, day)
-                            })
-                        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth / 5 < Metrics.target * LocalDensity.current.fontScale
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
+                collegeWeekdays().forEach { weekday ->
+                    val selected = weekday == day
+                    Box(Modifier.weight(1f).heightIn(min = Metrics.target).testTag("weekday_${weekday.value}")
+                        .semantics { contentDescription = weekday.fullName() }
+                        .softClick(if (selected) Depth.I2 else Depth.R1, selectedState = selected,
+                            feedback = Haptic.Segment, action = { selectedDay = weekday.value }),
+                        contentAlignment = Alignment.Center) {
+                        Text(weekday.shortName().let { if (compact) it.take(2) else it },
+                            style = TypeTokens.label, color = if (selected) LocalPalette.current.accent else LocalPalette.current.ink)
                     }
                 }
             }
         }
-        if (editable && names.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(NinetyDimensions.small),
-                verticalArrangement = Arrangement.spacedBy(NinetyDimensions.tight)) {
-                names.forEach { (id, label) ->
-                    NinetyChoiceChip(selected = id == armedCourse,
-                        onClick = { selectedCourse = if (id == armedCourse) null else id.toString() },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("timetable_course_chip"),
-                        label = { Text(label) })
-                }
-            }
-        }
         Column(Modifier.fillMaxWidth()) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap10)) {
                 (1..PeriodTimes.SLOT_COUNT).forEach { slot ->
-                    if (slot > 1) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                     val assignedCourse = template.courseAt(day, slot)
                     val name = assignedCourse?.let(names::get)
                     val free = stringResource(R.string.free_period)
                     val description = stringResource(R.string.period_description, day.fullName(), slot, name ?: free)
                     val chooseCourse = stringResource(R.string.choose_course_for_period, slot)
-                    val clickLabel = when {
-                        armedCourse == null -> chooseCourse
-                        assignedCourse == armedCourse -> stringResource(R.string.clear_timetable_course, names.getValue(armedCourse))
-                        else -> stringResource(R.string.assign_timetable_course, names.getValue(armedCourse))
-                    }
                     var menu by remember(day) { mutableStateOf(false) }
                     Box {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                            .then(if (editable) Modifier.clickable(role = Role.Button, onClickLabel = clickLabel) {
-                                if (armedCourse == null) menu = true
-                                else onAssign(day, slot, armedCourse.takeUnless { it == assignedCourse })
+                        Row(Modifier.fillMaxWidth().heightIn(min = Metrics.row)
+                            .clip(NinetyDimensions.panel).background(LocalPalette.current.cardSurface)
+                            .then(if (editable) Modifier.clickable(role = Role.Button, onClickLabel = chooseCourse) {
+                                service.play(Haptic.SheetOpen)
+                                menu = true
                             } else Modifier)
                             .testTag(slotTag).semantics {
                                 contentDescription = description
-                            }.padding(vertical = 8.dp),
+                            }.padding(horizontal = Metrics.gap16, vertical = Metrics.gap10),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.width(railWidth), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                            Column(Modifier.width(railWidth), verticalArrangement = Arrangement.spacedBy(Metrics.focusOffset)) {
                                 Text("P$slot", style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(PeriodTimes.label(PeriodTimes.slotTimes(day)[slot - 1].first),
@@ -135,15 +104,14 @@ fun WeeklySchedule(template: WeekTemplate, names: Map<UUID, String>, editable: B
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onSurface)
-                            if (armedCourse != null) {
-                                ActionIcon(R.drawable.ic_chevron_down, chooseCourse, { menu = true })
-                            } else if (editable) Icon(painterResource(R.drawable.ic_forward), contentDescription = null,
-                                modifier = Modifier.size(20.dp).rotate(90f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (editable) Icon(painterResource(R.drawable.ic_forward), contentDescription = null,
+                                modifier = Modifier.size(Metrics.gap20).rotate(90f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        NinetyMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(free) }, onClick = { menu = false; onAssign(day, slot, null) })
-                            names.forEach { (id, label) ->
-                                DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onAssign(day, slot, id) })
+                        if (menu) {
+                            PeriodCoursePicker(day, slot, names, assignedCourse, onDismiss = { menu = false }) {
+                                menu = false
+                                service.play(Haptic.TapSoft)
+                                onAssign(day, slot, it)
                             }
                         }
                     }
@@ -151,4 +119,37 @@ fun WeeklySchedule(template: WeekTemplate, names: Map<UUID, String>, editable: B
             }
         }
     }
+}
+
+@Composable
+private fun PeriodCoursePicker(day: DayOfWeek, slot: Int, names: Map<UUID, String>,
+    assigned: UUID?, onDismiss: () -> Unit, onChoose: (UUID?) -> Unit) {
+    val colors = LocalPalette.current
+    val time = PeriodTimes.label(PeriodTimes.slotTimes(day)[slot - 1].first)
+    val options = linkedMapOf<UUID?, String>(null to stringResource(R.string.free_period))
+    options.putAll(names)
+    NinetyAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${day.fullName()} · P$slot · $time", style = TypeTokens.itemTitle) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
+                options.forEach { (id, label) ->
+                    val selected = id == assigned
+                    Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target)
+                        .clip(NinetyDimensions.panel)
+                        .then(if (selected) Modifier.background(colors.accent.copy(alpha = 0.14f)) else Modifier)
+                        .selectable(selected, role = Role.RadioButton) { onChoose(id) }
+                        .padding(horizontal = Metrics.gap12, vertical = Metrics.gap8),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                            color = if (selected) colors.accent else colors.ink)
+                        if (selected) Icon(painterResource(R.drawable.ic_check), null,
+                            Modifier.size(Metrics.gap20), tint = colors.accent)
+                    }
+                }
+            }
+        },
+        confirmButton = { GhostButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

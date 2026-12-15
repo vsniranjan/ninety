@@ -22,7 +22,7 @@ internal fun ScreenHeading(title: String, detail: String? = null,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NinetyDimensions.small)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NinetyDimensions.tight)) {
-            CapsText(title, style = MaterialTheme.typography.headlineMedium,
+            LabelText(title, style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() })
             if (!detail.isNullOrBlank()) {
                 if (detailAction == null) {

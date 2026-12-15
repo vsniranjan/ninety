@@ -1,5 +1,16 @@
 package com.niranjan.ninety.ui.settings
 
+import com.niranjan.ninety.ui.designsystem.LocalIslandInset
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -8,7 +19,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,17 +27,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberTimePickerState
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -47,18 +52,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.BackupCodec
 import com.niranjan.ninety.data.BackupException
-import com.niranjan.ninety.ui.courses.AttendanceRulesSheet
+import com.niranjan.ninety.BuildConfig
+import androidx.compose.ui.platform.LocalUriHandler
 import com.niranjan.ninety.ui.designsystem.ActionRow
-import com.niranjan.ninety.ui.designsystem.CapsText
+import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.NinetyAlertDialog
+import com.niranjan.ninety.ui.designsystem.LocalHaptics
+import com.niranjan.ninety.ui.designsystem.Haptic
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.SectionLabel
 import com.niranjan.ninety.ui.designsystem.SettingSwitch
@@ -82,29 +87,28 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
     onOpenSemester: (UUID) -> Unit) {
     val model = ninetyViewModel<SettingsViewModel>(key = "settings") { SettingsViewModel(it) }
     val state by model.appState.collectAsStateWithLifecycle()
+    val haptics = LocalHaptics.current
     val message by model.messages.collectAsStateWithLifecycle()
     val displayedMessage = message?.let { displayMessage(it) }
     val info by model.info.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val lastBackup by model.lastBackup.collectAsStateWithLifecycle()
-    val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+    var exporting by rememberSaveable { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     var license by remember { mutableStateOf(false) }
-    var showRecentChanges by rememberSaveable { mutableStateOf(false) }
 
     val backupSaved = stringResource(R.string.backup_saved)
     val backupWriteFailed = stringResource(R.string.backup_write_failed)
-    val backupReadFailed = stringResource(R.string.backup_read_failed)
     val locale = LocalLocale.current.platformLocale
     val timestampFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(locale).withZone(ZoneId.systemDefault())
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
+            exporting = true
             model.exportBackup(onWritten = { model.info.value = backupSaved }) { bytes ->
                 val stream = context.contentResolver.openOutputStream(uri)
                     ?: throw BackupException(backupWriteFailed)
@@ -112,20 +116,7 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
             }
         }
     }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { chosen ->
-            scope.launch {
-                model.messages.guard {
-                    val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(chosen)?.use(BackupCodec::read)
-                            ?: throw BackupException(backupReadFailed)
-                    }
-                    model.previewRestore(bytes)
-                }
-            }
-        }
-    }
+    val openBackup = restorePicker(model) { exporting = false }
     val permissionMessage = stringResource(R.string.reminder_permission_denied)
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { granted ->
@@ -138,40 +129,53 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
         info?.let { snackbar.showSnackbar(it); model.dismissMessages() }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionLabel(stringResource(R.string.semesters), Modifier.padding(top = 8.dp))
-        state.semesters.forEach { semester ->
-            val id = UUID.fromString(semester.entity.id)
-            ActionRow(R.drawable.ic_calendar, semester.entity.name, { onOpenSemester(id) }, showChevron = true,
-                supportingText = semesterSummary(semester, id == state.activeSemesterId),
-                modifier = Modifier.testTag("open_semester_$id"))
+    Column(Modifier.fillMaxSize().fadingScroll(tabScrollState()).padding(bottom = LocalIslandInset.current).padding(horizontal = SpaceTokens.screenX),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel(stringResource(R.string.semesters), Modifier.weight(1f))
+            ActionIcon(R.drawable.ic_add, stringResource(R.string.new_semester), onNewSemester,
+                Modifier.testTag("new_semester"))
         }
-        ActionRow(R.drawable.ic_add, stringResource(R.string.new_semester), onNewSemester,
-            modifier = Modifier.testTag("new_semester"))
-
-        SectionLabel(stringResource(R.string.theme), Modifier.padding(top = NinetyDimensions.content))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth(), space = -NinetyDimensions.tight) {
-                val options = listOf("SYSTEM" to R.string.theme_system, "LIGHT" to R.string.theme_light,
-                    "DARK" to R.string.theme_dark)
-                options.forEach { (key, label) ->
-                    SegmentedButton(selected = state.settings.theme == key, onClick = { model.setTheme(key) },
-                        shape = NinetyDimensions.pill,
-                        icon = {}, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)) {
-                        val labelStyle = MaterialTheme.typography.labelMedium
-                        Text(stringResource(label), style = labelStyle, textAlign = TextAlign.Center, maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(9.sp, labelStyle.fontSize))
+        NinetyCard(Modifier.fillMaxWidth()) {
+        state.semesters.forEachIndexed { index, semester ->
+            if (index > 0) HorizontalDivider(color = LocalPalette.current.shadowDark)
+            val id = UUID.fromString(semester.entity.id)
+            Row(Modifier.fillMaxWidth().heightIn(min = SizeTokens.listRow).testTag("open_semester_$id")
+                .clickable { haptics.play(Haptic.TapSoft); onOpenSemester(id) }.padding(horizontal = Metrics.gap18),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                Box(Modifier.size(SizeTokens.dot).background(if (id == state.activeSemesterId)
+                    LocalPalette.current.accent else LocalPalette.current.shadowDark, CircleShape))
+                Column(Modifier.weight(1f)) {
+                    Text(semester.entity.name, style = TypeTokens.bodyStrong)
+                    Text(semesterSummary(semester, id == state.activeSemesterId), style = TypeTokens.caption,
+                        color = LocalPalette.current.mute)
+                }
+                Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18))
+            }
+        }
+        }
+        val options = listOf("SYSTEM" to R.string.theme_system, "LIGHT" to R.string.theme_light, "DARK" to R.string.theme_dark)
+        val themeLabel = stringResource(R.string.theme)
+        Segments(options.map { stringResource(it.second) }, options.indexOfFirst { it.first == state.settings.theme }.coerceAtLeast(0),
+            modifier = Modifier.semantics { paneTitle = themeLabel }) {
+            model.setTheme(options[it].first)
+        }
+        Column(Modifier.neumorphic(Depth.R3).padding(horizontal = Metrics.gap18)) {
+            SettingSwitch(stringResource(R.string.haptic_feedback), state.settings.haptics, onChange = model::setHaptics)
+            HorizontalDivider(color = LocalPalette.current.shadowDark)
+            SettingSwitch(stringResource(R.string.daily_reminder), state.settings.reminderEnabled, accessory = {
+                if (state.settings.reminderEnabled) {
+                    val reminderTime = java.time.LocalTime.of(state.settings.reminderMinute / 60,
+                        state.settings.reminderMinute % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                    val description = stringResource(R.string.reminder_time)
+                    Box(Modifier.padding(end = Metrics.gap12).heightIn(min = SizeTokens.touchMin)
+                        .semantics { contentDescription = description }
+                        .softClick(Depth.I2, feedback = Haptic.SheetOpen) { pickTime = true }
+                        .padding(horizontal = Metrics.gap12), contentAlignment = Alignment.Center) {
+                        Text(reminderTime, style = TypeTokens.label)
                     }
                 }
-            }
-            SettingSwitch(stringResource(R.string.haptic_feedback), state.settings.haptics, onChange = model::setHaptics)
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        Column {
-            SettingSwitch(stringResource(R.string.daily_reminder), state.settings.reminderEnabled) { on ->
+            }) { on ->
                 if (on && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -180,24 +184,26 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
                     model.setReminder(on)
                 }
             }
-            if (state.settings.reminderEnabled) {
-                val reminderTime = java.time.LocalTime.of(state.settings.reminderMinute / 60,
-                    state.settings.reminderMinute % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-                ActionRow(R.drawable.ic_clock, stringResource(R.string.reminder_time), { pickTime = true },
-                    supportingText = reminderTime, showChevron = true)
-            }
         }
 
-        SectionLabel(stringResource(R.string.backup), Modifier.padding(top = NinetyDimensions.content))
-        Column {
-            ActionRow(R.drawable.ic_upload, stringResource(R.string.save_backup),
-                { exportLauncher.launch("ninety-backup-${LocalDate.now()}.json") },
-                enabled = !busy, modifier = Modifier.testTag("export_backup"))
-            ActionRow(R.drawable.ic_download, stringResource(R.string.restore_backup),
-                { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                enabled = !busy, modifier = Modifier.testTag("import_backup"))
-            val backupTime = lastBackup?.let(timestampFormat::format)
-                ?: stringResource(R.string.backup_never_on_device)
+        val backupLabel = stringResource(R.string.backup)
+        val restoreLabel = stringResource(R.string.restore_backup)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics { paneTitle = backupLabel }, horizontalArrangement = Arrangement.spacedBy(Metrics.gap14)) {
+            GhostButton({ exportLauncher.launch("ninety-backup-${LocalDate.now()}.json") },
+                Modifier.weight(1f).fillMaxHeight().testTag("export_backup"), !busy, loading = busy && exporting) {
+                Icon(painterResource(R.drawable.ic_upload), null, Modifier.size(Metrics.gap20))
+                Spacer(Modifier.width(Metrics.gap8))
+                Text(stringResource(R.string.save_backup))
+            }
+            GhostButton(openBackup,
+                Modifier.weight(1f).fillMaxHeight().testTag("import_backup").semantics { contentDescription = restoreLabel }, !busy, loading = busy && !exporting) {
+                Icon(painterResource(R.drawable.ic_download), null, Modifier.size(Metrics.gap20))
+                Spacer(Modifier.width(Metrics.gap8))
+                Text("Restore")
+            }
+        }
+        lastBackup?.let {
+            val backupTime = timestampFormat.format(it)
             Text(stringResource(R.string.last_backup, backupTime),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -206,75 +212,148 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
                 Text(stringResource(R.string.backup_reminder_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = NinetyDimensions.small, vertical = 4.dp))
-            }
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        val recentState = stringResource(if (showRecentChanges) R.string.section_expanded else R.string.section_collapsed)
-        ActionRow(if (showRecentChanges) R.drawable.ic_minus else R.drawable.ic_chevron_down,
-            stringResource(R.string.recent_changes), { showRecentChanges = !showRecentChanges },
-            modifier = Modifier.testTag("recent_changes").semantics { stateDescription = recentState })
-        if (showRecentChanges) {
-            val changes by model.recentChanges.collectAsStateWithLifecycle()
-            if (changes?.isEmpty() == true) {
-                Text(stringResource(R.string.no_recent_changes), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            changes.orEmpty().forEach { change ->
-                val changeLabel = displayMessage(change.label)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(changeLabel, style = MaterialTheme.typography.bodyMedium)
-                        Text(timestampFormat.format(Instant.ofEpochMilli(change.createdAt)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    val undoDescription = stringResource(R.string.undo_change_description, changeLabel)
-                    TextButton(onClick = { model.undoChange(change.batchId) },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("undo_change_${change.batchId}")
-                            .semantics { contentDescription = undoDescription }) {
-                        Text(stringResource(R.string.undo))
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    modifier = Modifier.padding(horizontal = NinetyDimensions.small, vertical = Metrics.gap4))
             }
         }
 
         ActionRow(R.drawable.ic_info, stringResource(R.string.about_ninety), { about = true },
             showChevron = true, modifier = Modifier.testTag("open_about"))
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Metrics.gap24))
     }
 
-    var showAttendanceRules by rememberSaveable { mutableStateOf(false) }
-    if (showAttendanceRules) AttendanceRulesSheet { showAttendanceRules = false }
-
-    if (about) NinetyAlertDialog(onDismissRequest = { about = false }, title = { CapsText(stringResource(R.string.about_ninety)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.about_privacy))
-                TextButton(onClick = { about = false; showAttendanceRules = true },
-                    modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.attendance_rules_title))
+    if (about) BackPageDialog(onDismissRequest = { about = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val colors = LocalPalette.current
+        val uriHandler = LocalUriHandler.current
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        val browserError = stringResource(R.string.browser_error)
+        fun openLink(url: String) {
+            try {
+                uriHandler.openUri(url)
+            } catch (_: IllegalArgumentException) {
+                android.widget.Toast.makeText(context, browserError, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        Column(Modifier.fillMaxSize().background(colors.bg).safeDrawingPadding()) {
+            Row(Modifier.padding(horizontal = SpaceTokens.screenX, vertical = Metrics.gap12),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpaceTokens.itemGap)) {
+                ActionIcon(R.drawable.ic_back, stringResource(R.string.back), { about = false })
+                Text(stringResource(R.string.about_ninety), style = TypeTokens.title)
+            }
+            Column(Modifier.fillMaxWidth().fadingScroll(rememberScrollState()).padding(SpaceTokens.screenX),
+                verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+                Row(Modifier.fillMaxWidth().background(colors.cardSurface, NinetyDimensions.panel)
+                    .padding(Metrics.gap16), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+                    Icon(painterResource(R.drawable.ic_ninety), null, Modifier.size(SizeTokens.navItem), colors.accent)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
+                        Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = TypeTokens.rowTitle)
+                        Text(stringResource(R.string.about_privacy), style = TypeTokens.body, color = colors.mute)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().background(colors.cardSurface, NinetyDimensions.panel)) {
+                    val description = stringResource(if (expanded) R.string.section_expanded else R.string.section_collapsed)
+                    Row(Modifier.fillMaxWidth().testTag("about_rules").semantics { stateDescription = description }
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button,
+                            onClick = feedbackAction(Haptic.TapSoft) { expanded = !expanded })
+                        .padding(Metrics.gap16), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                        Text(stringResource(R.string.attendance_rules_title), Modifier.weight(1f), style = TypeTokens.bodyStrong)
+                        Icon(painterResource(if (expanded) R.drawable.ic_minus else R.drawable.ic_chevron_down),
+                            null, Modifier.size(Metrics.gap20), colors.mute)
+                    }
+                    androidx.compose.animation.AnimatedVisibility(expanded) {
+                        Column(Modifier.padding(start = Metrics.gap16, end = Metrics.gap16, bottom = Metrics.gap16),
+                            verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                            for (paragraph in listOf(R.string.attendance_rules_credit, R.string.attendance_rules_exclusions,
+                                R.string.attendance_rules_allowance)) {
+                                Text(stringResource(paragraph), style = TypeTokens.body, color = colors.mute)
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(top = Metrics.gap8),
+                    verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                    SectionLabel(stringResource(R.string.about_creator))
+                    ActionRow(R.drawable.ic_ninety, "Niranjan V S", { openLink("https://github.com/vsniranjan") },
+                        modifier = Modifier.testTag("creator_profile"), supportingText = "GitHub · @vsniranjan", showChevron = true)
+                    ActionRow(R.drawable.ic_courses, stringResource(R.string.about_source),
+                        { openLink("https://github.com/vsniranjan/ninety") }, showChevron = true)
+                    ActionRow(R.drawable.ic_info, stringResource(R.string.font_license), { license = true }, showChevron = true)
+                }
+                if (BuildConfig.DEBUG) {
+                    ActionRow(R.drawable.ic_info, "Component gallery", {
+                        context.startActivity(android.content.Intent().setClassName(context, "com.niranjan.ninety.GalleryActivity")
+                            .putExtra("haptics", state.settings.haptics))
+                    })
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { about = false }) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = { about = false; license = true }) { Text("Font license") } })
+        }
+    }
     if (license) {
-        val notice = remember(resources) { resources.openRawResource(R.raw.d_din_license).bufferedReader().use { it.readText() } }
-        NinetyAlertDialog(onDismissRequest = { license = false }, title = { CapsText("D-DIN · SIL OFL 1.1") },
-            text = { Text(notice, modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+        val notice = remember(resources) { resources.openRawResource(R.raw.nunito_license).bufferedReader().use { it.readText() } }
+        NinetyAlertDialog(onDismissRequest = { license = false }, title = { LabelText("Nunito · SIL OFL 1.1") },
+            text = { Text(notice, modifier = Modifier.heightIn(max = Metrics.licenseMax).verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodySmall) },
-            confirmButton = { TextButton(onClick = { license = false }) { Text(stringResource(R.string.done)) } })
+            confirmButton = { GhostButton(onClick = { license = false }) { Text(stringResource(R.string.done)) } })
     }
 
+    if (pickTime) TimeWheel(stringResource(R.string.reminder_time), state.settings.reminderMinute,
+        { pickTime = false }) { model.setReminderTime(it); pickTime = false }
+}
+
+@Composable
+internal fun SetupRestore(snackbar: SnackbarHostState) {
+    val model = ninetyViewModel<SettingsViewModel>(key = "setup-restore") { SettingsViewModel(it) }
+    val busy by model.busy.collectAsStateWithLifecycle()
+    val message by model.messages.collectAsStateWithLifecycle()
+    val error = message?.let { displayMessage(it) }
+    LaunchedEffect(error) {
+        if (error != null) {
+            snackbar.showSnackbar(error)
+            model.dismissMessages()
+        }
+    }
+    val openBackup = restorePicker(model) {}
+    Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target).testTag("setup_restore")
+        .clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Button, onClick = openBackup),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(Metrics.gap18))
+        else Icon(painterResource(R.drawable.ic_download), null, Modifier.size(Metrics.gap18), LocalPalette.current.mute)
+        Spacer(Modifier.width(Metrics.gap8))
+        Text(stringResource(R.string.restore_backup), style = TypeTokens.label, color = LocalPalette.current.mute)
+    }
+    Spacer(Modifier.height(Metrics.gap16))
+}
+
+@Composable
+private fun restorePicker(model: SettingsViewModel, onSelected: () -> Unit): () -> Unit {
+    val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val locale = LocalLocale.current.platformLocale
+    val backupReadFailed = stringResource(R.string.backup_read_failed)
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { chosen ->
+            onSelected()
+            scope.launch {
+                model.messages.guard {
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(chosen)?.use(BackupCodec::read)
+                            ?: throw BackupException(backupReadFailed)
+                    }
+                    model.previewRestore(bytes)
+                }
+            }
+        }
+    }
     pendingRestore?.let { (_, preview) ->
         NinetyAlertDialog(onDismissRequest = model::cancelRestore,
-            title = { CapsText(stringResource(R.string.restore_question)) },
+            title = { LabelText(stringResource(R.string.restore_question)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
                     val timestamp = preview.createdAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
                     val date = if (timestamp == null) stringResource(R.string.backup_date_unknown) else {
                         val localDate = timestamp.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -292,25 +371,13 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
                 }
             },
             confirmButton = {
-                TextButton(onClick = model::confirmRestore,
+                GhostButton(onClick = model::confirmRestore, feedback = Haptic.Destructive,
                     modifier = Modifier.testTag("restore_confirm")) {
                     Text(stringResource(R.string.replace_my_data), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = model::cancelRestore) { Text(stringResource(R.string.cancel)) } })
+            dismissButton = { GhostButton(onClick = model::cancelRestore) { Text(stringResource(R.string.cancel)) } })
     }
 
-    if (pickTime) {
-        val timeState = rememberTimePickerState(state.settings.reminderMinute / 60,
-            state.settings.reminderMinute % 60, is24Hour = DateFormat.is24HourFormat(context))
-        NinetyAlertDialog(onDismissRequest = { pickTime = false },
-            title = { CapsText(stringResource(R.string.reminder_time)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    model.setReminderTime(timeState.hour * 60 + timeState.minute); pickTime = false
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text(stringResource(R.string.cancel)) } },
-            text = { androidx.compose.material3.TimeInput(timeState) })
-    }
+    return { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
 }

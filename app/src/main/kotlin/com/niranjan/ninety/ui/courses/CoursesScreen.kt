@@ -1,11 +1,22 @@
 package com.niranjan.ninety.ui.courses
 
+import com.niranjan.ninety.ui.designsystem.LocalIslandInset
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,7 +38,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,23 +46,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.CourseInput
@@ -63,7 +67,7 @@ import com.niranjan.ninety.domain.CourseType
 import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.ui.designsystem.ActionIcon
 import com.niranjan.ninety.ui.designsystem.ActionRow
-import com.niranjan.ninety.ui.designsystem.CapsText
+import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.ChoiceRow
 import com.niranjan.ninety.ui.designsystem.ConfirmDialog
 import com.niranjan.ninety.ui.designsystem.EmptyState
@@ -72,7 +76,6 @@ import com.niranjan.ninety.ui.designsystem.NinetyDatePicker
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.NinetyTextField
 import com.niranjan.ninety.ui.designsystem.SectionLabel
-import com.niranjan.ninety.ui.designsystem.caution
 import com.niranjan.ninety.ui.displayMessage
 import com.niranjan.ninety.ui.medium
 import com.niranjan.ninety.ui.ninetyViewModel
@@ -118,38 +121,36 @@ fun CoursesScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, 
     val active = list.orEmpty().filterNot { it.course.retired }
     if (list == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-    } else LazyColumn(
-        Modifier.fillMaxSize().testTag("courses_list"),
-        contentPadding = PaddingValues(start = 24.dp, top = 12.dp, end = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
+    } else Column {
+        Column(Modifier.padding(horizontal = SpaceTokens.screenX)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.attendance_minimum), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.courses), Modifier.weight(1f), style = TypeTokens.title)
                 ActionIcon(R.drawable.ic_info, stringResource(R.string.attendance_rules_title),
-                    { showAttendanceRules = true }, modifier = Modifier.testTag("attendance_rules"))
-                Spacer(Modifier.weight(1f))
-                if (active.isNotEmpty()) {
-                    val addBackground = MaterialTheme.colorScheme.secondaryContainer
-                    ActionIcon(R.drawable.ic_add, stringResource(R.string.add_course), { adding = true },
-                        modifier = Modifier.drawBehind { drawCircle(addBackground, radius = 18.dp.toPx()) }
-                            .testTag("add_course"), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
+                    { showAttendanceRules = true }, modifier = Modifier.testTag("attendance_rules"), feedback = Haptic.SheetOpen)
+                Spacer(Modifier.width(Metrics.gap12))
+                ActionIcon(R.drawable.ic_add, stringResource(R.string.add_course), { adding = true },
+                    modifier = Modifier.testTag("add_course"))
             }
         }
+        val listState = tabListState()
+        LazyColumn(
+        Modifier.fillMaxSize().topFade(listState).testTag("courses_list"),
+        state = listState,
+        contentPadding = PaddingValues(start = SpaceTokens.screenX, top = Metrics.gap12, end = SpaceTokens.screenX, bottom = Metrics.gap12 + LocalIslandInset.current),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap12),
+    ) {
         if (active.isEmpty()) {
             item {
                 EmptyState(stringResource(R.string.no_tracked_courses),
                     actionLabel = stringResource(R.string.add_course), onAction = { adding = true })
             }
         }
-        items(active, key = { it.course.id }) { item ->
-            CourseRow(item) { onOpenCourse(item.course.id) }
+        itemsIndexed(active, key = { _, item -> item.course.id }) { index, item ->
+            Box(Modifier.enterItem(index)) { CourseRow(item) { onOpenCourse(item.course.id) } }
         }
         item {
             ActionRow(R.drawable.ic_calendar, timetableLabel, onEditTimetable,
-                modifier = Modifier.padding(top = 8.dp).testTag("open_timetable"))
+                modifier = Modifier.padding(top = Metrics.gap8).testTag("open_timetable"))
         }
         val stopped = list.filter { it.course.retired }
         if (stopped.isNotEmpty()) {
@@ -165,9 +166,10 @@ fun CoursesScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, 
                 CourseRow(item) { onOpenCourse(item.course.id) }
             }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(Metrics.gap24)) }
     }
 
+    }
     if (showAttendanceRules) AttendanceRulesSheet { showAttendanceRules = false }
     if (adding) {
         val draft = remember { CourseDraft(loggingDate = today.toString()) }
@@ -186,73 +188,89 @@ fun CoursesScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, 
 
 @Composable
 fun CourseDetailScreen(semesterId: UUID, courseId: String, today: LocalDate, snackbar: SnackbarHostState,
-    onOpenDay: (LocalDate) -> Unit) {
+    onBack: () -> Unit, onOpenDay: (LocalDate) -> Unit) {
     val model = ninetyViewModel<CoursesViewModel>(key = "course-$semesterId-$today") {
         CoursesViewModel(it.repository, semesterId, today)
     }
     val stats by model.stats.collectAsStateWithLifecycle()
     val item = stats?.firstOrNull { it.course.id == courseId }
     CourseMessages(model, snackbar)
-    if (item == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (stats == null) CircularProgressIndicator()
-            else EmptyState(stringResource(R.string.course_unavailable))
-        }
-        return
-    }
-
-    val summary = item.summary
     var dialog by rememberSaveable(courseId) { mutableStateOf<CourseDialog?>(null) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp).testTag("course_detail")) {
-        item {
-            Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CapsText(item.course.name, style = MaterialTheme.typography.headlineMedium,
+    val colors = LocalPalette.current
+    Column(Modifier.fillMaxSize().padding(horizontal = SpaceTokens.screenX)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Metrics.gap12),
+            horizontalArrangement = Arrangement.spacedBy(Metrics.gap12),
+            verticalAlignment = Alignment.CenterVertically) {
+            ActionIcon(R.drawable.ic_back, stringResource(R.string.back), onBack)
+            Column(Modifier.weight(1f)) {
+                val name = item?.course?.name ?: stringResource(R.string.course_detail)
+                Text(name, style = if (name.length > 14) TypeTokens.rowTitle else TypeTokens.title,
                     modifier = Modifier.semantics { heading() })
-                Text(typeLabel(item.course.type), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (item.course.retired) Text(stringResource(R.string.no_longer_tracked),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AttendanceStanding(summary)
-                if (summary.hasIncompleteData) {
-                    Text(stringResource(R.string.courses_unmarked_note), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error)
+                if (item != null) Text(if (item.course.retired) stringResource(R.string.no_longer_tracked)
+                    else typeLabel(item.course.type), style = TypeTokens.caption, color = colors.mute)
+            }
+            if (item != null) ActionIcon(R.drawable.ic_edit, stringResource(R.string.edit_course),
+                { dialog = CourseDialog.Edit }, Modifier.testTag("course_rename"))
+        }
+        if (item == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (stats == null) CircularProgressIndicator()
+                else EmptyState(stringResource(R.string.course_unavailable))
+            }
+            return@Column
+        }
+        val summary = item.summary
+        val below = summary.standing() == CourseStanding.BELOW
+        val detailState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize().topFade(detailState).testTag("course_detail"),
+            state = detailState,
+            contentPadding = PaddingValues(top = Metrics.gap24, bottom = Metrics.gap12 + LocalIslandInset.current),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(bottom = Metrics.gap16),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+                    AttendanceRing(summary, if (below) colors.warn else colors.accent, expanded = true)
+                    Text(attendanceAllowance(summary), style = TypeTokens.body,
+                        color = if (below) colors.warn else colors.mute, textAlign = TextAlign.Center)
+                    if (summary.conducted > 0) AttendanceDetails(summary)
                 }
             }
-            if (summary.conducted > 0) {
-                SectionLabel(stringResource(R.string.attendance_breakdown))
-                AttendanceDetails(summary)
-            }
-        }
-        item {
-            ActionRow(R.drawable.ic_edit, stringResource(R.string.edit_course), { dialog = CourseDialog.Edit },
-                modifier = Modifier.testTag("course_rename"))
-            ActionRow(R.drawable.ic_history, stringResource(R.string.attendance_before_tracking_action),
-                { dialog = CourseDialog.Balance }, modifier = Modifier.testTag("course_balance"))
-            if (item.course.retired) {
-                ActionRow(R.drawable.ic_add, stringResource(R.string.resume_tracking),
-                    { model.resumeCourse(UUID.fromString(courseId)) },
-                    supportingText = stringResource(R.string.resume_tracking_body),
-                    modifier = Modifier.testTag("course_resume"))
-            } else {
-                ActionRow(R.drawable.ic_remove, stringResource(R.string.stop_tracking_course),
-                    { dialog = CourseDialog.StopTracking }, modifier = Modifier.testTag("course_stop"))
-            }
-        }
-        val dates = summary.incompleteDates.sortedDescending()
-        if (dates.isNotEmpty()) {
             item {
-                SectionLabel(pluralStringResource(R.plurals.course_unmarked_periods,
-                    summary.missingPastPeriods.pluralQuantity(), summary.missingPastPeriods),
-                    Modifier.padding(top = 16.dp))
+                ActionRow(R.drawable.ic_history, stringResource(R.string.attendance_before_tracking_action),
+                    { dialog = CourseDialog.Balance }, modifier = Modifier.testTag("course_balance"), showChevron = true)
             }
-            items(dates, key = { it.toEpochDay() }) { date ->
-                ActionRow(R.drawable.ic_calendar, date.weekdayAndDate(), { onOpenDay(date) },
-                    showChevron = true, modifier = Modifier.testTag("course_unmarked_$date"))
+            item {
+                if (item.course.retired) {
+                    ActionRow(R.drawable.ic_add, stringResource(R.string.resume_tracking),
+                        { model.resumeCourse(UUID.fromString(courseId)) },
+                        supportingText = stringResource(R.string.resume_tracking_body),
+                        modifier = Modifier.testTag("course_resume"))
+                } else {
+                    Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target).testTag("course_stop")
+                        .softClick(Depth.Flat, action = { dialog = CourseDialog.StopTracking }),
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap8, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_remove), null, Modifier.size(Metrics.gap18), tint = colors.danger)
+                        Text(stringResource(R.string.stop_tracking_course), style = TypeTokens.label, color = colors.danger)
+                    }
+                }
+            }
+            val dates = summary.incompleteDates.sortedDescending()
+            if (dates.isNotEmpty()) {
+                item {
+                    SectionLabel(pluralStringResource(R.plurals.course_unmarked_periods,
+                        summary.missingPastPeriods.pluralQuantity(), summary.missingPastPeriods),
+                        Modifier.padding(top = Metrics.gap16))
+                }
+                items(dates, key = { it.toEpochDay() }) { date ->
+                    ActionRow(R.drawable.ic_calendar, date.weekdayAndDate(), { onOpenDay(date) },
+                        showChevron = true, modifier = Modifier.testTag("course_unmarked_$date"))
+                }
             }
         }
-        item { Spacer(Modifier.height(24.dp)) }
     }
-
+    if (item == null) return
     when (dialog) {
         CourseDialog.Edit -> CourseFormDialog(item, onDismiss = { dialog = null },
             onSave = { input -> model.updateCourse(UUID.fromString(courseId), input); dialog = null })
@@ -278,56 +296,67 @@ private fun CourseMessages(model: CoursesViewModel, snackbar: SnackbarHostState)
 @Composable
 private fun CourseRow(item: CourseStats, onClick: () -> Unit) {
     val summary = item.summary
-    val stack = LocalDensity.current.fontScale > 1.3f
-    val openCourse = stringResource(R.string.open_course, item.course.name)
-    val percentColor = if (summary.standing() == CourseStanding.BELOW) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.onSurface
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("course_row_${item.course.id}")
-        .clip(NinetyDimensions.listCard).background(colors.surfaceVariant)
-        .clickable(role = Role.Button, onClickLabel = openCourse, onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(item.course.name, Modifier.weight(1f).alignByBaseline(),
-                style = MaterialTheme.typography.titleMedium)
-            if (!stack && summary.conducted > 0) {
-                Text(percentOf(summary.credited, summary.conducted), Modifier.alignByBaseline(),
-                    style = MaterialTheme.typography.headlineSmall, color = percentColor)
-            }
+    val colors = LocalPalette.current
+    val below = summary.standing() == CourseStanding.BELOW
+    val caption = if (summary.hasIncompleteData)
+        stringResource(R.string.course_unmarked_compact, summary.missingPastPeriods)
+    else attendanceAllowance(summary, compact = true)
+    Row(Modifier.fillMaxWidth().testTag("course_row_${item.course.id}")
+        .softClick(Depth.Flat, NinetyDimensions.panel,
+            actionLabel = stringResource(R.string.open_course, item.course.name), action = onClick)
+        .background(colors.cardSurface, NinetyDimensions.panel)
+        .padding(horizontal = Metrics.gap16, vertical = Metrics.gap10),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap16),
+        verticalAlignment = Alignment.CenterVertically) {
+        AttendanceRing(summary, if (below) colors.warn else colors.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
+            Text(item.course.name, style = TypeTokens.itemTitle, color = colors.ink)
+            Text(caption, style = TypeTokens.caption, color = if (below || summary.hasIncompleteData) colors.warn else colors.mute)
         }
-        if (stack && summary.conducted > 0) CoursePercentage(summary, percentColor)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(attendanceAllowance(summary, compact = true), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
-            if (summary.hasIncompleteData) {
-                val missing = summary.missingPastPeriods
-                Text(stringResource(R.string.course_unmarked_compact, missing),
-                    style = MaterialTheme.typography.labelMedium, color = colors.onSecondaryContainer,
-                    modifier = Modifier.clip(CircleShape).background(colors.secondaryContainer)
-                        .padding(horizontal = 8.dp, vertical = 2.dp))
-            }
-        }
+        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18), tint = colors.mute)
     }
 }
 
 @Composable
-private fun AttendanceStanding(summary: AttendanceSummary) {
-    val standing = summary.standing()
-    val standingColor = standing.color()
-    if (summary.conducted > 0) CoursePercentage(summary, standingColor)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (standing != null) Icon(painterResource(standing.icon), contentDescription = null,
-            modifier = Modifier.size(18.dp), tint = standingColor)
-        Text(attendanceAllowance(summary), style = MaterialTheme.typography.bodyMedium, color = standingColor)
+private fun AttendanceRing(summary: AttendanceSummary, tint: Color, expanded: Boolean = false) {
+    val colors = LocalPalette.current
+    val total = summary.conducted
+    val fraction = if (total == 0L) 0f else (summary.credited.toFloat() / total).coerceIn(0f, 1f)
+    val value = percentOf(summary.credited, total)
+    val label = value.replace(" ", "").replace(".0%", "%").replace(",0%", "%")
+    val reduced = LocalReducedMotion.current
+    val progress = animateFloatAsState(fraction, tween(Motion.slow, easing = Motion.decelerate),
+        label = "Course attendance")
+    val diameter = (if (expanded) SizeTokens.listRow * 2 + Metrics.gap24 else SizeTokens.listRow) * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val width = if (expanded) Metrics.gap6.toPx() else Metrics.focusWidth.toPx() + SpaceTokens.hairline.toPx()
+            val radius = (size.minDimension - width) / 2
+            drawCircle(colors.mute.copy(alpha = .16f), radius, style = Stroke(width))
+            val fill = if (reduced) fraction else progress.value
+            if (fill > 0f) drawArc(tint, -90f, 360f * fill, false,
+                topLeft = androidx.compose.ui.geometry.Offset(width / 2, width / 2),
+                size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
+                style = Stroke(width, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, Modifier.clearAndSetSemantics { text = androidx.compose.ui.text.AnnotatedString(value) },
+                style = when {
+                    expanded -> TypeTokens.display
+                    label.length > 4 -> TypeTokens.caption
+                    else -> TypeTokens.label
+                }, maxLines = 1, color = if (total == 0L) colors.mute else colors.ink)
+            if (expanded && total > 0) {
+                val spoken = stringResource(R.string.counted_as_attended, summary.credited, total)
+                Text(stringResource(R.string.course_credit_total, summary.credited, total),
+                    Modifier.clearAndSetSemantics { contentDescription = spoken },
+                    style = TypeTokens.caption, color = colors.mute)
+            }
+        }
     }
 }
 
-private enum class CourseStanding(val icon: Int) {
-    BELOW(R.drawable.ic_close),
-    AT_LIMIT(R.drawable.ic_minus),
-    SAFE(R.drawable.ic_check),
-}
+private enum class CourseStanding { BELOW, AT_LIMIT, SAFE }
 
 private fun AttendanceSummary.standing(): CourseStanding? {
     val periodsToRecover = recovery ?: return null
@@ -336,19 +365,6 @@ private fun AttendanceSummary.standing(): CourseStanding? {
         safeSkips == 0L -> CourseStanding.AT_LIMIT
         else -> CourseStanding.SAFE
     }
-}
-
-@Composable
-private fun CourseStanding?.color(): Color = when (this) {
-    CourseStanding.BELOW -> MaterialTheme.colorScheme.error
-    CourseStanding.AT_LIMIT -> MaterialTheme.caution.foreground
-    else -> MaterialTheme.colorScheme.onSurface
-}
-
-@Composable
-private fun CoursePercentage(summary: AttendanceSummary, color: Color) {
-    Text(percentOf(summary.credited, summary.conducted),
-        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color)
 }
 
 @Composable
@@ -368,23 +384,22 @@ private fun Long.pluralQuantity() = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 @Composable
 private fun AttendanceDetails(summary: AttendanceSummary) {
-    Column(Modifier.padding(top = 10.dp, end = 4.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (summary.conducted > 0) {
-            Text(stringResource(R.string.counted_as_attended, summary.credited, summary.conducted),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DetailRow(stringResource(R.string.attended_in_person), summary.physicallyPresent.toString())
-            DetailRow(stringResource(R.string.duty_leave), summary.dutyLeave.toString())
+    val colors = LocalPalette.current
+    Row(Modifier.fillMaxWidth().padding(vertical = Metrics.gap12),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
+        for ((label, count) in listOf(
+            R.string.present to summary.physicallyPresent,
+            R.string.duty_leave to summary.dutyLeave,
+            R.string.absent to summary.conducted - summary.credited,
+        )) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
+                Text(count.toString(), style = TypeTokens.rowTitle, color = colors.ink)
+                Text(stringResource(label), style = TypeTokens.caption,
+                    color = colors.mute, textAlign = TextAlign.Center)
+            }
         }
-    }
-}
-
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -393,23 +408,22 @@ private fun CourseFormDialog(existing: CourseStats, onDismiss: () -> Unit,
     onSave: (CourseInput) -> Unit) {
     var name by remember { mutableStateOf(existing.course.name) }
     var type by remember { mutableStateOf(runCatching { CourseType.valueOf(existing.course.type) }.getOrDefault(CourseType.THEORY)) }
-    NinetyAlertDialog(onDismissRequest = onDismiss,
-        title = { CapsText(stringResource(R.string.edit_course)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                NinetyTextField(value = name, onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.course_name)) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("course_name"))
-                ChoiceRow(CourseType.entries.map { it.name to typeLabel(it.name) }, type.name,
-                    onSelect = { type = CourseType.valueOf(it) })
+    SoftSheet(stringResource(R.string.edit_course), onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+            NinetyTextField(value = name, onValueChange = { name = it },
+                label = { Text(stringResource(R.string.course_name)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("course_name"))
+            ChoiceRow(CourseType.entries.map { it.name to typeLabel(it.name) }, type.name,
+                onSelect = { type = CourseType.valueOf(it) })
+            PrimaryAction(stringResource(R.string.save),
+                { onSave(CourseInput(name, type, existing.course.colorArgb)) },
+                Modifier.fillMaxWidth().testTag("course_save"), enabled = name.isNotBlank())
+            GhostButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cancel))
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (name.isNotBlank()) onSave(CourseInput(name, type, existing.course.colorArgb)) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("course_save")) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        }
+    }
 }
 
 @Composable
@@ -424,11 +438,13 @@ private fun BalanceDialog(item: CourseStats, onDismiss: () -> Unit, onSave: (Ope
     val p = present.toLongOrNull()
     val dl = dutyLeave.toLongOrNull()
     val error = openingCountError(c, p, dl)
-    NinetyAlertDialog(onDismissRequest = onDismiss, title = {
-        CapsText(stringResource(R.string.attendance_before_tracking_action))
-    }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { pickDate = true }) {
+    com.niranjan.ninety.ui.designsystem.BackPageDialog(onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(LocalPalette.current.bg).safeDrawingPadding()
+            .verticalScroll(rememberScrollState()).padding(SpaceTokens.screenX),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
+            LabelText(stringResource(R.string.attendance_before_tracking_action), style = TypeTokens.rowTitle)
+            GhostButton(onClick = { pickDate = true }) {
                 Text(stringResource(R.string.tracking_starts_on, logging.medium()))
             }
             listOf(R.string.classes_held to conducted, R.string.attended_in_person to present,
@@ -451,14 +467,16 @@ private fun BalanceDialog(item: CourseStats, onDismiss: () -> Unit, onSave: (Ope
             } else if (c != null && p != null && dl != null) {
                 Text(stringResource(R.string.absence_count, c - p - dl), style = MaterialTheme.typography.bodySmall)
             }
-        }
-    }, confirmButton = {
-        TextButton(onClick = {
-            if (c != null && p != null && dl != null && error == null) {
-                onSave(OpeningBalance(UUID.fromString(item.course.id), logging, c, p, dl))
+            PrimaryAction(stringResource(R.string.save), {
+                if (c != null && p != null && dl != null && error == null) {
+                    onSave(OpeningBalance(UUID.fromString(item.course.id), logging, c, p, dl))
+                }
+            }, Modifier.fillMaxWidth(), enabled = error == null)
+            GhostButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cancel))
             }
-        }, enabled = error == null) { Text(stringResource(R.string.save)) }
-    }, dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        }
+    }
     if (pickDate) {
         NinetyDatePicker(logging, onPicked = { logging = it; pickDate = false },
             onDismiss = { pickDate = false })

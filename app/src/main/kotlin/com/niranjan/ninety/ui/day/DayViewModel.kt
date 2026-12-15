@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -102,9 +101,6 @@ class DayViewModel(private val repository: NinetyRepository, private val semeste
         }
     }
 
-    /** Whether record taps should perform haptic confirmation. */
-    val haptics = repository.observeAppState().map { it.settings.haptics }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     fun dismissMessage() { messages.value = null }
 }

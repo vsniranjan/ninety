@@ -171,6 +171,7 @@ interface NinetyRepository {
 
     suspend fun createSemester(setup: SemesterSetup): UUID
     suspend fun updateSemester(semesterId: UUID, name: String, startDate: LocalDate, zoneId: String)
+    suspend fun deleteSemester(semesterId: UUID)
     suspend fun setSemesterCompleted(semesterId: UUID, completed: Boolean)
     suspend fun setActiveSemester(semesterId: UUID)
     suspend fun addCourse(semesterId: UUID, setup: CourseSetup)

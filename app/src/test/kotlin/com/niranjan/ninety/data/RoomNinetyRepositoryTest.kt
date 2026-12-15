@@ -88,6 +88,21 @@ class RoomNinetyRepositoryTest {
         repository.ensureMaterialized(semesterId)
     }
 
+    @Test fun `deleting the active semester removes its records and clears the active pointer`() = runTest {
+        seedSemester()
+        repository.markAllPresent(semesterId, today)
+        repository.deleteSemester(semesterId)
+
+        val state = repository.observeAppState().first { it.loaded }
+        assertNull(state.activeSemesterId)
+        assertTrue(state.needsSetup)
+        assertTrue(db.setupDao().semesterRecordIds(semesterId.toString()).isEmpty())
+        assertTrue(db.journalDao().allBatches().isEmpty())
+        val preview = repository.validateBackup(repository.exportBackup())
+        assertEquals(0, preview.semesters)
+        assertEquals(0, preview.outcomes)
+    }
+
     private fun defaultTemplate() = WeekTemplate(mapOf(
         DayOfWeek.MONDAY to mapOf(1 to mathId, 2 to physId),
         DayOfWeek.WEDNESDAY to mapOf(1 to mathId, 2 to physId, 3 to labId, 4 to labId, 5 to labId),

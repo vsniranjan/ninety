@@ -68,6 +68,35 @@ interface SetupDao {
     @Insert suspend fun insertCourse(value: CourseEntity)
     @Insert suspend fun insertBalance(value: OpeningBalanceEntity)
     @Insert suspend fun insertSettings(value: AppSettingsEntity)
+    @Query("""
+        SELECT id FROM course WHERE semesterId = :id
+        UNION ALL SELECT id FROM schedule_version WHERE semesterId = :id
+        UNION ALL SELECT id FROM day_instance WHERE semesterId = :id
+        UNION ALL SELECT id FROM session WHERE semesterId = :id
+    """)
+    suspend fun semesterRecordIds(id: String): List<String>
+
+    @Query("DELETE FROM attendance_outcome WHERE sessionId IN (SELECT id FROM session WHERE semesterId = :id)")
+    suspend fun deleteSemesterOutcomes(id: String)
+
+    @Query("DELETE FROM session WHERE semesterId = :id")
+    suspend fun deleteSemesterSessions(id: String)
+
+    @Query("DELETE FROM day_instance WHERE semesterId = :id")
+    suspend fun deleteSemesterDays(id: String)
+
+    @Query("DELETE FROM schedule_version WHERE semesterId = :id")
+    suspend fun deleteSemesterSchedules(id: String)
+
+    @Query("DELETE FROM opening_balance WHERE courseId IN (SELECT id FROM course WHERE semesterId = :id)")
+    suspend fun deleteSemesterBalances(id: String)
+
+    @Query("DELETE FROM course WHERE semesterId = :id")
+    suspend fun deleteSemesterCourses(id: String)
+
+    @Query("DELETE FROM semester WHERE id = :id")
+    suspend fun deleteSemester(id: String)
+
     @Query("SELECT COUNT(*) FROM semester") suspend fun semesterCount(): Int
     @Query("SELECT * FROM semester WHERE id = :id") suspend fun semester(id: String): SemesterEntity?
     @Query("SELECT * FROM semester ORDER BY startDay DESC, name") fun observeSemesters(): Flow<List<SemesterEntity>>
@@ -240,6 +269,7 @@ interface JournalDao {
     @Query("SELECT * FROM day_instance WHERE semesterId = :semesterId") suspend fun allDays(semesterId: String): List<DayInstanceEntity>
     @Query("SELECT * FROM session WHERE semesterId = :semesterId") suspend fun allSessions(semesterId: String): List<SessionEntity>
     @Query("SELECT * FROM attendance_outcome") suspend fun allOutcomes(): List<AttendanceOutcomeEntity>
+    @Query("DELETE FROM change_batch WHERE id = :id") suspend fun deleteBatch(id: String)
     @Query("SELECT * FROM change_batch ORDER BY rowid") suspend fun allBatches(): List<ChangeBatchEntity>
 }
 

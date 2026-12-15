@@ -1,0 +1,125 @@
+{
+  "rules": [
+    "Fire when the state commits (touch up), not on touch down.",
+    "One haptic per user action. Never stack two.",
+    "Fire together with the animation start, within one frame.",
+    "Never fire for programmatic changes (restore backup, data load, rotation).",
+    "Respect the in-app Haptic feedback setting and the OS touch feedback setting.",
+    "Debounce the same token for 50ms.",
+    "Reduced motion does NOT turn haptics off."
+  ],
+  "tokens": [
+    {
+      "id": "tap-soft",
+      "use": "Any raised button commit: header arrows, add, pill buttons, chip, expand",
+      "android": "VIRTUAL_KEY",
+      "androidFallback": "CLOCK_TICK",
+      "ios": "impact(.light)",
+      "web": "[8]"
+    },
+    {
+      "id": "nav-select",
+      "use": "Bottom nav tab change",
+      "android": "CLOCK_TICK",
+      "androidFallback": "CLOCK_TICK",
+      "ios": "selection",
+      "web": "[6]"
+    },
+    {
+      "id": "present",
+      "use": "Present selected",
+      "android": "CONFIRM (API 30+)",
+      "androidFallback": "createWaveform 0,12,40,18",
+      "ios": "notification(.success)",
+      "web": "[12,40,18]"
+    },
+    {
+      "id": "absent",
+      "use": "Absent selected. One firm pulse, different from present, not an error buzz",
+      "android": "REJECT (API 30+), compare with LONG_PRESS on device",
+      "androidFallback": "EFFECT_HEAVY_CLICK",
+      "ios": "impact(.rigid)",
+      "web": "[22]"
+    },
+    {
+      "id": "unmark",
+      "use": "Tapping a selected Present/Absent to clear it",
+      "android": "CLOCK_TICK",
+      "androidFallback": "EFFECT_TICK",
+      "ios": "impact(.soft)",
+      "web": "[6]"
+    },
+    {
+      "id": "bulk-mark",
+      "use": "Mark remaining present: one tick per class (max 6) 55ms apart, then present",
+      "android": "CLOCK_TICK x n then CONFIRM",
+      "androidFallback": "EFFECT_TICK x n then waveform",
+      "ios": "impact(.light) x n then notification(.success)",
+      "web": "ticks then [12,40,18]"
+    },
+    {
+      "id": "toggle-on",
+      "use": "Switch turns on",
+      "android": "TOGGLE_ON (API 34+)",
+      "androidFallback": "CONFIRM or VIRTUAL_KEY",
+      "ios": "impact(.medium)",
+      "web": "[10,30,14]"
+    },
+    {
+      "id": "toggle-off",
+      "use": "Switch turns off",
+      "android": "TOGGLE_OFF (API 34+)",
+      "androidFallback": "CLOCK_TICK",
+      "ios": "impact(.light)",
+      "web": "[8]"
+    },
+    {
+      "id": "segment",
+      "use": "Segmented control / theme choice",
+      "android": "SEGMENT_TICK (API 34+)",
+      "androidFallback": "CLOCK_TICK",
+      "ios": "selection",
+      "web": "[6]"
+    },
+    {
+      "id": "day-select",
+      "use": "Calendar day tap, day arrows, month arrows",
+      "android": "CLOCK_TICK",
+      "androidFallback": "EFFECT_TICK",
+      "ios": "selection",
+      "web": "[6]"
+    },
+    {
+      "id": "wheel-tick",
+      "use": "Each item a picker wheel passes",
+      "android": "SEGMENT_FREQUENT_TICK (API 34+)",
+      "androidFallback": "CLOCK_TICK",
+      "ios": "selection",
+      "web": "[4]"
+    },
+    {
+      "id": "sheet-open",
+      "use": "Bottom sheet or menu opens",
+      "android": "CONTEXT_CLICK",
+      "androidFallback": "EFFECT_TICK",
+      "ios": "impact(.light)",
+      "web": "[6]"
+    },
+    {
+      "id": "destructive",
+      "use": "Confirming a destructive action",
+      "android": "LONG_PRESS",
+      "androidFallback": "EFFECT_HEAVY_CLICK",
+      "ios": "impact(.heavy)",
+      "web": "[30]"
+    },
+    {
+      "id": "error",
+      "use": "Validation error",
+      "android": "REJECT (API 30+)",
+      "androidFallback": "EFFECT_DOUBLE_CLICK",
+      "ios": "notification(.error)",
+      "web": "[30,40,30]"
+    }
+  ]
+}

@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.map
 private fun stableUuid(vararg parts: Any?): UUID =
     UUID.nameUUIDFromBytes(parts.joinToString("|") { it.toString() }.toByteArray(Charsets.UTF_8))
 
+private val recordIdPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
 private fun dayUuid(semesterId: String, day: Long): UUID = stableUuid("day", semesterId, day)
 private fun sessionUuid(semesterId: String, day: Long, slot: Int): UUID = stableUuid("session", semesterId, day, slot)
 
@@ -442,6 +444,27 @@ class RoomNinetyRepository(
             }
             setup.updateSemester(semesterId.toString(), name.trim(), startDate.toEpochDay(), zoneId)
             if (current.startDay != startDate.toEpochDay()) setup.setMaterializedDay(semesterId.toString(), null)
+        }
+    }
+
+    override suspend fun deleteSemester(semesterId: UUID) {
+        val id = semesterId.toString()
+        database.withTransaction {
+            val recordIds = setup.semesterRecordIds(id).toMutableSet().apply { add(id) }
+            // Undo payloads reference both existing records and deleted rows by UUID.
+            journal.allBatches().forEach { batch ->
+                if (recordIdPattern.findAll(batch.payload).any { it.value in recordIds }) {
+                    journal.deleteBatch(batch.id)
+                }
+            }
+            setup.clearActiveSemester(id)
+            setup.deleteSemesterOutcomes(id)
+            setup.deleteSemesterSessions(id)
+            setup.deleteSemesterDays(id)
+            setup.deleteSemesterSchedules(id)
+            setup.deleteSemesterBalances(id)
+            setup.deleteSemesterCourses(id)
+            setup.deleteSemester(id)
         }
     }
 

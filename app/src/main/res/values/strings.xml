@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="semester_start_label">Start date</string>
-    <string name="timetable_effective_label">Effective date</string>
+    <string name="timetable_effective_label">Starting date</string>
     <string name="reminder_time">Reminder time</string>
     <string name="app_name">Ninety</string>
     <string name="today">Today</string>
@@ -12,7 +12,6 @@
     <string name="day">Day</string>
     <string name="course_detail">Course</string>
     <string name="semester">Semester</string>
-    <string name="switch_semester">Switch semester</string>
     <string name="semester_name_finished">%1$s · Finished</string>
     <string name="semester_current_started">%1$s · Current</string>
     <string name="semester_unavailable">Semester unavailable</string>
@@ -21,7 +20,7 @@
     <string name="before_semester_start">Before the semester started</string>
     <string name="course_unavailable">Course unavailable</string>
     <string name="open_course">Open %1$s</string>
-    <string name="attendance_breakdown">Attendance breakdown</string>
+    <string name="course_credit_total">%1$d of %2$d</string>
     <string name="attendance_before_tracking_action">Attendance before tracking</string>
     <string name="attendance_so_far">Attendance so far</string>
     <string name="course_added_timetable">Added. Put it on the timetable?</string>
@@ -32,7 +31,6 @@
     <string name="viewing_semester_back_to_settings">Viewing %1$s · Back to semesters</string>
     <string name="mark_all_present">Mark all present</string>
     <string name="mark_remaining_present">Mark remaining present</string>
-    <string name="finished">Finished</string>
     <string name="no_current_semester">No current semester.</string>
     <string name="open_settings">Open Settings</string>
     <string name="back">Back</string>
@@ -106,7 +104,6 @@
         <item quantity="one">%1$d earlier day not marked · Catch up</item>
         <item quantity="other">%1$d earlier days not marked · Catch up</item>
     </plurals>
-    <string name="courses_unmarked_note">Unmarked periods may affect percentages.</string>
     <plurals name="course_unmarked_periods">
         <item quantity="one">%1$d period not marked</item>
         <item quantity="other">%1$d periods not marked</item>
@@ -128,10 +125,6 @@
     <plurals name="can_miss_periods">
         <item quantity="one">Can miss %1$d period</item>
         <item quantity="other">Can miss %1$d periods</item>
-    </plurals>
-    <plurals name="periods_per_week">
-        <item quantity="one">%1$d period a week</item>
-        <item quantity="other">%1$d periods a week</item>
     </plurals>
     <string name="effective_from">Changes apply from %1$s</string>
     <string name="effective_date_past">Choose today or a later date.</string>
@@ -168,13 +161,11 @@
     <string name="counts_too_large">The number of classes held is too large.</string>
     <string name="counts_exceed_held">Attended periods and duty leave together cannot exceed classes held.</string>
     <string name="absence_count">Absent: %1$d</string>
-    <string name="before_tracking_for_course">%1$s · %2$s</string>
     <string name="setup_steps">Step %1$d of %2$d</string>
     <plurals name="period_progress">
         <item quantity="one">%1$d of %2$d period marked</item>
         <item quantity="other">%1$d of %2$d periods marked</item>
     </plurals>
-    <string name="setup_review_counts">%1$s · %2$s</string>
     <string name="course_name">Course name</string>
     <string name="add_course">Add a course</string>
     <string name="edit_course">Edit course</string>
@@ -190,9 +181,10 @@
     <string name="view_records">View records</string>
     <string name="finish_semester">Finish semester</string>
     <string name="finish_semester_question">Finish %1$s?</string>
-    <string name="finish_semester_body">You can still view it and reopen it.</string>
-    <string name="reopen">Reopen</string>
-    <string name="current_semester">Current</string>
+    <string name="finish_semester_body">You can still view its records.</string>
+    <string name="delete_semester">Delete semester</string>
+    <string name="delete_semester_question">Delete %1$s?</string>
+    <string name="delete_semester_body">This permanently deletes this semester’s courses, timetable, and attendance records.</string>
     <string name="make_current">Make current</string>
     <string name="semester_started">Started %1$s</string>
     <string name="semester_started_finished_on">%1$s · Finished %2$s</string>
@@ -209,7 +201,7 @@
     <string name="replace_backup_warning">Restoring replaces all current records and settings.</string>
     <string name="replace_my_data">Replace my data</string>
     <string name="backup">Backup</string>
-    <string name="about_privacy">Works offline. Data stays on this device.</string>
+    <string name="about_privacy">Track attendance offline. Your records stay on this device.</string>
     <string name="semesters">Semesters</string>
     <string name="new_semester">New semester</string>
     <string name="haptic_feedback">Haptic feedback</string>
@@ -239,7 +231,7 @@
     <string name="only_finish_current">Finish the current semester first.</string>
     <string name="stopped_course_timetable">Courses you stopped tracking cannot stay on the timetable.</string>
     <string name="calendar_marked">Marked</string>
-    <string name="calendar_holiday_symbol">H</string>
+    <string name="calendar_incomplete">Incomplete</string>
     <string name="calendar_different_timetable">Different timetable</string>
     <string name="calendar_status_with_timetable">%1$s · Different timetable</string>
     <string name="past_days_not_marked">%1$s not marked</string>
@@ -285,55 +277,59 @@
     <string name="extra_class_time_error">End time must be after start time.</string>
     <string name="extra_class_add">Add class</string>
     <string name="extra_class_set_time">Set time</string>
-    <string name="copy_timetable_from">Copy from…</string>
-    <string name="timetable_chip_help">Select a course, then tap periods.</string>
     <string name="choose_course_for_period">Choose course for period %1$d</string>
     <string name="numbered_period">Period %1$d</string>
     <string name="extra_class">Extra class</string>
-    <string name="setup_midsemester_question">How will you record past classes?</string>
-    <string name="setup_enter_attendance">Enter my attendance so far (recommended)</string>
-    <string name="setup_mark_past_days">Mark every past day myself</string>
-    <string name="college_timezone">College timezone</string>
-    <string name="search_timezones">Search timezones</string>
-    <string name="no_timezones_found">No matching timezones</string>
-    <string name="selected_phone_timezone">This phone · Selected</string>
-    <string name="phone_timezone">This phone</string>
-    <string name="selected_timezone">Selected</string>
-    <string name="empty_timetable_title">Your timetable is empty</string>
-    <string name="empty_timetable_body">Add classes later from Timetable.</string>
-    <string name="add_timetable_classes">Add classes</string>
+    <string name="setup_midsemester_question">Past attendance</string>
+    <string name="setup_enter_attendance">Enter totals for each course</string>
+    <string name="setup_mark_past_days">Mark individual days</string>
     <string name="skip_timetable">Skip for now</string>
-    <string name="course_not_on_timetable">Not on the weekly timetable</string>
     <string name="reopen_requires_no_current">Finish the current semester before reopening this one.</string>
-    <string name="finish_previous_semester_body">You can still view the finished semester. Keep it paused to make it current later.</string>
     <string name="keep_semester_paused">Keep paused</string>
-    <string name="paused_semester">Paused</string>
     <string name="semester_paused_summary">%1$s · Paused</string>
     <string name="section_expanded">Expanded</string>
     <string name="section_collapsed">Collapsed</string>
     <string name="cancel_setup">Cancel setup</string>
     <string name="discard_setup">Discard this setup?</string>
     <string name="setup_course_removed">Course removed from setup</string>
-    <string name="setup_attendance_review">Counted as attended so far · %1$d of %2$d</string>
     <string name="reminder_permission_denied">Allow notifications to get attendance reminders.</string>
     <string name="edit_semester_heading">Edit semester</string>
-    <string name="clear_timetable_course">Clear %1$s</string>
-    <string name="assign_timetable_course">Assign %1$s</string>
     <string name="future_holiday_body">Attendance will not be due on this date.</string>
     <string name="remove_future_holiday_body">The regular schedule will be available for this date.</string>
     <string name="resume_tracking">Resume tracking</string>
     <string name="resume_tracking_body">Add it back to the timetable when ready.</string>
-    <string name="setup_reminder_at">Reminder at %1$s</string>
+    <string name="setup_reminder_at">Daily reminder · %1$s</string>
     <string name="reminder_all_present">All present</string>
     <plurals name="reminder_marked_present">
         <item quantity="one">Marked %1$d period present.</item>
         <item quantity="other">Marked %1$d periods present.</item>
     </plurals>
-    <string name="recent_changes">Recent changes</string>
-    <string name="no_recent_changes">No changes to undo.</string>
-    <string name="undo_change_description">Undo: %1$s</string>
     <string name="last_backup">Last backup: %1$s</string>
-    <string name="backup_never_on_device">Never</string>
     <string name="backup_reminder_hint">Backup due</string>
     <string name="before_tracking_unavailable">Attendance before you started tracking is unavailable for this course.</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_saving">Saving…</string>
+    <string name="setup_start_tracking">Start tracking</string>
+    <string name="setup_welcome_title">Welcome to Ninety</string>
+    <string name="setup_semester_title">New semester</string>
+    <string name="setup_courses_title">Your courses</string>
+    <string name="setup_timetable_title">Weekly timetable</string>
+    <string name="setup_ready_title">Review setup</string>
+    <string name="setup_date_today">Today · %1$s</string>
+    <string name="setup_unscheduled">Set up later</string>
+    <string name="setup_remove_course">Remove %1$s</string>
+    <string name="setup_edit_course">Edit %1$s</string>
+    <plurals name="setup_weekly_periods">
+        <item quantity="one">%1$d period a week</item>
+        <item quantity="other">%1$d periods a week</item>
+    </plurals>
+    <string name="setup_semester_hint">e.g. Semester 4</string>
+    <string name="setup_course_hint">e.g. Graph Theory</string>
+    <string name="setup_add_totals">Tap a course to enter past attendance</string>
+    <string name="about_version">Ninety %1$s</string>
+    <string name="about_creator">Made by</string>
+    <string name="about_source">Source code on GitHub</string>
+    <string name="font_license">Font license</string>
+    <string name="browser_error">Couldn’t open the link. Check your browser settings.</string>
 </resources>

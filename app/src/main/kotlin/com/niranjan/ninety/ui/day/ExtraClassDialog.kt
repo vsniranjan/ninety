@@ -1,7 +1,11 @@
 package com.niranjan.ninety.ui.day
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,19 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
+import com.niranjan.ninety.ui.designsystem.SoftMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDialog
-import androidx.compose.material3.TimePickerDialogDefaults
-import androidx.compose.material3.TimePickerDisplayMode
-import androidx.compose.material3.rememberTimePickerState
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,19 +31,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.CourseEntity
 import com.niranjan.ninety.domain.PeriodTimes
-import com.niranjan.ninety.ui.designsystem.CapsText
+import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.NinetyAlertDialog
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.NinetyMenu
@@ -69,9 +62,9 @@ internal fun ExtraClassDialog(
     val invalidTimes = start >= end
     NinetyAlertDialog(
         onDismissRequest = onDismiss,
-        title = { CapsText(stringResource(R.string.add_extra_class)) },
+        title = { LabelText(stringResource(R.string.add_extra_class)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
                 Box {
                     ExtraFormField(
                         label = stringResource(R.string.extra_class_course),
@@ -83,7 +76,7 @@ internal fun ExtraClassDialog(
                     )
                     NinetyMenu(expanded = courseMenu, onDismissRequest = { courseMenu = false }) {
                         courses.forEach { option ->
-                            DropdownMenuItem(text = { Text(option.name) }, onClick = {
+                            SoftMenuItem(text = { Text(option.name) }, onClick = {
                                 courseId = option.id
                                 courseMenu = false
                             })
@@ -99,24 +92,24 @@ internal fun ExtraClassDialog(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(counting, role = Role.Checkbox, onValueChange = { counting = it })
+                    Modifier.fillMaxWidth().heightIn(min = Metrics.target)
+                        .toggleable(counting, role = Role.Checkbox, onValueChange = toggleFeedback { counting = it })
                         .testTag("extra_counting"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = counting, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+                    Checkbox(checked = counting, onCheckedChange = null, modifier = Modifier.padding(end = Metrics.gap12))
                     Text(stringResource(R.string.counts_toward_attendance), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            GhostButton(
                 onClick = { course?.let { onSave(UUID.fromString(it.id), start, end, counting) } },
                 enabled = course != null && !invalidTimes,
                 modifier = Modifier.testTag("extra_add"),
             ) { Text(stringResource(R.string.extra_class_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { GhostButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 
     editingTime?.let { field ->
@@ -146,17 +139,16 @@ private fun ExtraFormField(
     enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    OutlinedCard(onClick = onClick, enabled = enabled, shape = NinetyDimensions.pill,
-        border = BorderStroke(1.dp, if (enabled) colors.outline else colors.outlineVariant),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().heightIn(min = SizeTokens.field).testTag(tag)
+        .softClick(Depth.I2, NinetyDimensions.field, enabled, feedback = Haptic.SheetOpen, action = onClick)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Metrics.gap20, vertical = Metrics.gap10),
+            horizontalArrangement = Arrangement.spacedBy(Metrics.gap8), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.bodyLarge)
             }
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp),
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(Metrics.gap20),
                 tint = colors.onSurfaceVariant)
         }
     }
@@ -165,30 +157,5 @@ private fun ExtraFormField(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExtraTimePicker(field: ExtraTimeField, initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
-    val state = rememberTimePickerState(initialHour = initial / 60 % 24, initialMinute = initial % 60, is24Hour = true)
-    val window = LocalWindowInfo.current.containerSize
-    val useInput = with(LocalDensity.current) {
-        window.height.toDp() < 500.dp || window.width.toDp() < 340.dp || fontScale > 1.3f
-    }
-    var keyboard by rememberSaveable { mutableStateOf(useInput) }
-    TimePickerDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { CapsText(stringResource(field.label)) },
-        confirmButton = {
-            TextButton(onClick = { onPick(state.hour * 60 + state.minute) }, modifier = Modifier.testTag("extra_set_time")) {
-                Text(stringResource(R.string.extra_class_set_time))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-        modeToggleButton = {
-            if (!useInput) TimePickerDialogDefaults.DisplayModeToggle(
-                onDisplayModeChange = { keyboard = !keyboard },
-                displayMode = if (keyboard) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker,
-            )
-        },
-    ) {
-        if (keyboard || useInput) TimeInput(state) else TimePicker(state)
-    }
+    TimeWheel(stringResource(field.label), initial, onDismiss, "extra_set_time", onPick)
 }

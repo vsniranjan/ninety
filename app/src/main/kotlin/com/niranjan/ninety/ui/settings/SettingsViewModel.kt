@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.niranjan.ninety.AppContainer
 import com.niranjan.ninety.data.BackupPreview
 import com.niranjan.ninety.data.SemesterInfo
-import com.niranjan.ninety.data.UndoResult
 import com.niranjan.ninety.ui.guard
 import com.niranjan.ninety.ui.userMessage
 import java.time.Instant
@@ -33,14 +32,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val lastBackup = container.backupExportSettings.lastExport
     fun isBackupOverdue(lastExport: Instant?) = container.backupExportSettings.isExportOverdue(lastExport)
 
-    val recentChanges = repository.observeRecentChanges()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    fun undoChange(batchId: UUID) = act {
-        val result = repository.undo(batchId)
-        if (result != UndoResult.DONE) messages.value = "That change can no longer be undone."
-    }
-
     fun setTheme(theme: String) = act { repository.updatePreferences(theme, haptics(), reminderOn(), reminderMinute()) }
     fun setHaptics(on: Boolean) = act { repository.updatePreferences(theme(), on, reminderOn(), reminderMinute()) }
     fun setReminder(on: Boolean, minute: Int? = null) = act {
@@ -60,13 +51,13 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val semesterEditError = MutableStateFlow<String?>(null)
     val savingSemester = MutableStateFlow(false)
 
-    fun updateSemester(info: SemesterInfo, name: String, startDate: LocalDate, zoneId: String, onSaved: () -> Unit) {
+    fun updateSemester(info: SemesterInfo, name: String, startDate: LocalDate, onSaved: () -> Unit) {
         if (savingSemester.value) return
         savingSemester.value = true
         semesterEditError.value = null
         viewModelScope.launch {
             try {
-                repository.updateSemester(UUID.fromString(info.entity.id), name, startDate, zoneId)
+                repository.updateSemester(UUID.fromString(info.entity.id), name, startDate, info.entity.collegeZone)
                 onSaved()
             } catch (error: CancellationException) {
                 throw error
@@ -80,9 +71,23 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun clearSemesterEditError() { semesterEditError.value = null }
 
-    fun completeSemester(info: SemesterInfo, completed: Boolean, onSaved: () -> Unit = {}) = act {
-        repository.setSemesterCompleted(UUID.fromString(info.entity.id), completed)
-        onSaved()
+    fun finishSemester(id: UUID) = act {
+        repository.setSemesterCompleted(id, true)
+    }
+
+    fun deleteSemester(id: UUID, onDeleted: () -> Unit) {
+        if (savingSemester.value) return
+        savingSemester.value = true
+        viewModelScope.launch {
+            try {
+                messages.guard {
+                    repository.deleteSemester(id)
+                    onDeleted()
+                }
+            } finally {
+                savingSemester.value = false
+            }
+        }
     }
 
     fun activateSemester(info: SemesterInfo, onSaved: () -> Unit) = act {

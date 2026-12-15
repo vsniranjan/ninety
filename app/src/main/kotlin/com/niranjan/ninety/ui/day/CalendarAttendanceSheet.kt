@@ -1,5 +1,6 @@
 package com.niranjan.ninety.ui.day
 
+import com.niranjan.ninety.ui.designsystem.Metrics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,12 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,9 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.niranjan.ninety.ui.designsystem.Haptic
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.niranjan.ninety.ui.designsystem.LocalHaptics
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.DayView
@@ -70,8 +69,7 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
     val loaded by model.day.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val message by model.messages.collectAsStateWithLifecycle()
-    val hapticsOn by model.haptics.collectAsStateWithLifecycle()
-    val haptic = LocalHapticFeedback.current
+    val haptic = LocalHaptics.current
     val day = loaded?.takeIf { it.date == date }
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val maxHeight = with(LocalDensity.current) { windowHeight.toDp() } * 0.77f
@@ -84,12 +82,12 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f),
-        tonalElevation = 0.dp,
+        tonalElevation = Metrics.zero,
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
-            .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)) {
+            .padding(start = Metrics.gap24, end = Metrics.gap24, bottom = Metrics.gap8)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Column(Modifier.weight(1f).padding(vertical = Metrics.gap4)) {
                     Text(date.long(), style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.testTag("calendar_attendance_date").semantics { heading() })
                     val status = when {
@@ -108,13 +106,13 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
             }
 
             if (day == null) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                Box(Modifier.fillMaxWidth().padding(vertical = Metrics.gap20), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(Metrics.gap24), strokeWidth = Metrics.focusWidth)
                 }
             } else if (!day.holiday) {
                 key(date) {
                     AttendanceList(day, busy, Modifier.weight(1f, fill = false), onRecord = { id, outcome ->
-                        if (hapticsOn) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        haptic.play(if (outcome == null) Haptic.Unmark else if (outcome == AttendanceOutcome.PRESENT) Haptic.Present else Haptic.Absent)
                         model.record(id, outcome)
                     })
                 }
@@ -122,57 +120,60 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
             message?.let {
                 Text(displayMessage(it), color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    modifier = Modifier.padding(vertical = Metrics.gap4).semantics { liveRegion = LiveRegionMode.Polite })
             }
             if (day != null && day.writable && !day.holiday && day.unrecordedEligible > 0) {
-                FilledTonalButton(
+                GhostButton(
                     onClick = {
-                        if (hapticsOn) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        haptic.play(Haptic.BulkMark, day.unrecordedEligible)
                         model.markAllPresent()
                     },
                     enabled = !busy,
-                    shape = NinetyDimensions.pill,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
+                    feedback = null,
+                    modifier = Modifier.fillMaxWidth().padding(top = Metrics.gap8).heightIn(min = Metrics.target)
                         .testTag("calendar_mark_all"),
                 ) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(Metrics.gap18))
+                    Spacer(Modifier.width(Metrics.gap8))
                     Text(stringResource(if (day.recorded == 0) R.string.mark_all_present else R.string.mark_remaining_present))
                 }
             }
-            TextButton(onClick = onOpenFullDay, enabled = !busy,
-                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+            GhostButton(onClick = onOpenFullDay, enabled = !busy,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = Metrics.target)
                     .testTag("calendar_open_full_day")) {
                 Text(stringResource(R.string.open_full_day))
-                Spacer(Modifier.width(4.dp))
-                Icon(painterResource(R.drawable.ic_forward), contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(Metrics.gap4))
+                Icon(painterResource(R.drawable.ic_forward), contentDescription = null, modifier = Modifier.size(Metrics.gap16))
             }
         }
     }
 }
 
 @Composable
-private fun AttendanceList(day: DayView, busy: Boolean, modifier: Modifier, onRecord: (UUID, AttendanceOutcome) -> Unit) {
+private fun AttendanceList(day: DayView, busy: Boolean, modifier: Modifier, onRecord: (UUID, AttendanceOutcome?) -> Unit) {
     val groups = day.groups.filter { group -> group.cells.any { it.session != null || it.projectedCourseName != null } }
     if (groups.isEmpty() && day.extras.isEmpty()) {
         Text(stringResource(R.string.no_timetable_classes), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = Metrics.gap12))
         return
     }
 
-    LazyColumn(modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier.fillMaxWidth().padding(top = Metrics.gap8), verticalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
         items(groups, key = { it.cells.first().slot }) { group ->
             val name = group.cells.firstNotNullOf { it.session?.courseName ?: it.projectedCourseName }
-            if (group.grouped) {
-                Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-            }
-            group.cells.forEach { cell ->
-                if (cell.session != null || cell.projectedCourseName != null) {
-                    AttendancePeriod(
-                        course = name, caption = "${slotLabel(cell.slot)} · ${PeriodTimes.label(cell.startMinute)}",
-                        session = cell.session, showCourse = !group.grouped, writable = day.writable,
-                        busy = busy, onRecord = onRecord,
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
+                if (group.grouped) {
+                    Text(name, style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = Metrics.gap4))
+                }
+                group.cells.forEach { cell ->
+                    if (cell.session != null || cell.projectedCourseName != null) {
+                        AttendancePeriod(
+                            course = name, caption = "${slotLabel(cell.slot)} · ${PeriodTimes.label(cell.startMinute)}",
+                            session = cell.session, showCourse = !group.grouped, writable = day.writable,
+                            busy = busy, onRecord = onRecord,
+                        )
+                    }
                 }
             }
         }
@@ -188,11 +189,11 @@ private fun AttendanceList(day: DayView, busy: Boolean, modifier: Modifier, onRe
 
 @Composable
 private fun AttendancePeriod(course: String, caption: String, session: SessionView?, showCourse: Boolean,
-    writable: Boolean, busy: Boolean, onRecord: (UUID, AttendanceOutcome) -> Unit) {
+    writable: Boolean, busy: Boolean, onRecord: (UUID, AttendanceOutcome?) -> Unit) {
     BoxWithConstraints {
-        val compact = maxWidth < 274.dp * LocalDensity.current.fontScale
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val compact = maxWidth < Metrics.compactAttendance * LocalDensity.current.fontScale
+        Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target),
+            horizontalArrangement = Arrangement.spacedBy(Metrics.gap8), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 if (showCourse) Text(course, style = MaterialTheme.typography.titleMedium)
                 Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -204,7 +205,7 @@ private fun AttendancePeriod(course: String, caption: String, session: SessionVi
                         tag = "calendar_period_${session.id}",
                         presentAction = stringResource(R.string.mark_present_for, identity),
                         absentAction = stringResource(R.string.mark_absent_for, identity),
-                        onMark = { if (it != session.outcome) onRecord(session.id, it) })
+                        onMark = { onRecord(session.id, it.takeUnless { mark -> mark == session.outcome }) })
                 } else if (session.recorded || !session.loggable || !session.counting) {
                     OutcomeChip(session.outcome, cancelled = session.cancelled, counting = session.counting)
                 }

@@ -1,152 +1,129 @@
 package com.niranjan.ninety.ui.designsystem
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.niranjan.ninety.R
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.withContext
 
-private val CoolWhite = Color(0xFFF0F0FA)
-private val SoftBlack = Color(0xFF0A0A0A)
-
+// Existing controls use these names until their component migration.
 internal object NinetyDimensions {
-    val hairline = 1.dp
-    val tight = 4.dp
-    val small = 8.dp
-    val medium = 12.dp
-    val content = 16.dp
-    val gutter = 24.dp
-    val touchTarget = 48.dp
-    val pill = RoundedCornerShape(50)
-    val field = RoundedCornerShape(4.dp)
-    val panel = RoundedCornerShape(8.dp)
-    val listCard = RoundedCornerShape(14.dp)
-    val sheet = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val hairline = SpaceTokens.hairline
+    val tight = SizeTokens.dot / 2
+    val small = SizeTokens.dot
+    val medium = SpaceTokens.itemGap
+    val content = SpaceTokens.sectionGapCompact
+    val gutter = SpaceTokens.screenX
+    val touchTarget = SizeTokens.attendButton
+    val pill = RoundedCornerShape(RadiusTokens.pill)
+    val field = RoundedCornerShape(RadiusTokens.field)
+    val panel = RoundedCornerShape(RadiusTokens.card)
+    val listCard = RoundedCornerShape(RadiusTokens.menu)
+    val sheet = RoundedCornerShape(topStart = RadiusTokens.sheetTop, topEnd = RadiusTokens.sheetTop)
 }
 
-private data class Palette(
-    val canvas: Color,
-    val panel: Color,
-    val control: Color,
-    val selection: Color,
-    val ink: Color,
-    val mutedInk: Color,
-    val hairline: Color,
-    val controlOutline: Color,
-    val error: Color,
-    val onError: Color,
-    val errorPanel: Color,
-    val errorInk: Color,
-) {
-    // Supply every role so nested Material controls share the same monochrome palette.
-    fun scheme(): ColorScheme = lightColorScheme(
-        primary = ink, onPrimary = canvas,
-        primaryContainer = selection, onPrimaryContainer = ink,
-        secondary = mutedInk, onSecondary = canvas,
-        secondaryContainer = selection, onSecondaryContainer = ink,
-        tertiary = mutedInk, onTertiary = canvas,
-        tertiaryContainer = control, onTertiaryContainer = ink,
-        background = canvas, onBackground = ink,
-        surface = panel, onSurface = ink,
-        surfaceVariant = control, onSurfaceVariant = mutedInk,
-        surfaceDim = canvas, surfaceBright = panel,
-        surfaceContainerLowest = canvas, surfaceContainerLow = panel,
-        surfaceContainer = panel, surfaceContainerHigh = panel,
-        surfaceContainerHighest = control, surfaceTint = Color.Transparent,
-        outline = controlOutline, outlineVariant = hairline,
-        inverseSurface = ink, inverseOnSurface = canvas, inversePrimary = canvas,
-        primaryFixed = CoolWhite, primaryFixedDim = Color(0xFFE0E0E8),
-        onPrimaryFixed = Color.Black, onPrimaryFixedVariant = Color(0xFF5A5A5F),
-        secondaryFixed = CoolWhite, secondaryFixedDim = Color(0xFFE0E0E8),
-        onSecondaryFixed = Color.Black, onSecondaryFixedVariant = Color(0xFF5A5A5F),
-        tertiaryFixed = CoolWhite, tertiaryFixedDim = Color(0xFFE0E0E8),
-        onTertiaryFixed = Color.Black, onTertiaryFixedVariant = Color(0xFF5A5A5F),
-        scrim = Color.Black,
-        error = error, onError = onError,
-        errorContainer = errorPanel, onErrorContainer = errorInk,
+private fun Palette.scheme() = lightColorScheme(
+    primary = accent, onPrimary = bg, primaryContainer = bg, onPrimaryContainer = accent,
+    secondary = mute, onSecondary = bg, secondaryContainer = bg, onSecondaryContainer = accent,
+    tertiary = warn, onTertiary = bg, tertiaryContainer = bg, onTertiaryContainer = warn,
+    background = bg, onBackground = ink, surface = bg, onSurface = ink,
+    surfaceVariant = bg, onSurfaceVariant = mute, surfaceDim = bg, surfaceBright = bg,
+    surfaceContainerLowest = bg, surfaceContainerLow = bg, surfaceContainer = bg,
+    surfaceContainerHigh = bg, surfaceContainerHighest = bg, surfaceTint = Color.Transparent,
+    outline = mute, outlineVariant = shadowDark, inverseSurface = ink, inverseOnSurface = bg,
+    inversePrimary = bg, scrim = scrim, error = danger, onError = bg,
+    errorContainer = bg, onErrorContainer = danger,
+    primaryFixed = bg, primaryFixedDim = bg, onPrimaryFixed = accent, onPrimaryFixedVariant = ink,
+    secondaryFixed = bg, secondaryFixedDim = bg, onSecondaryFixed = mute, onSecondaryFixedVariant = ink,
+    tertiaryFixed = bg, tertiaryFixedDim = bg, onTertiaryFixed = warn, onTertiaryFixedVariant = ink,
+)
+
+internal val LightColors = LightPalette.scheme()
+internal val DarkColors = DarkPalette.scheme()
+internal val ActionTypography = TypeTokens.label
+private val NinetyTypography = with(TypeTokens) {
+    Typography(
+        displayLarge = display, displayMedium = display, displaySmall = title,
+        headlineLarge = display, headlineMedium = title, headlineSmall = rowTitle,
+        titleLarge = rowTitle, titleMedium = itemTitle, titleSmall = label,
+        bodyLarge = body, bodyMedium = body, bodySmall = caption,
+        labelLarge = label, labelMedium = label, labelSmall = caption,
     )
 }
-
-internal val LightColors = Palette(
-    canvas = Color.White, panel = Color.White, control = CoolWhite,
-    selection = Color(0xFFE6E6F0), ink = Color.Black, mutedInk = Color(0xFF5A5A5F),
-    hairline = Color(0xFFE0E0E8), controlOutline = Color(0xFF77777E),
-    error = Color(0xFF9D2E2B), onError = Color.White,
-    errorPanel = Color(0xFFFAECEA), errorInk = Color(0xFF872724),
-).scheme()
-
-internal val DarkColors = Palette(
-    canvas = Color.Black, panel = SoftBlack, control = Color(0xFF18181C),
-    selection = Color(0xFF29292F), ink = Color.White, mutedInk = CoolWhite,
-    hairline = Color(0xFF3A3A3F), controlOutline = Color(0xFF83838D),
-    error = Color(0xFFF5AAA4), onError = Color(0xFF400F0C),
-    errorPanel = Color(0xFF301C1B), errorInk = Color(0xFFFFC9C3),
-).scheme()
-
-private val NinetyFont = FontFamily(
-    Font(R.font.d_din_regular, FontWeight.Normal),
-    Font(R.font.d_din_bold, FontWeight.Medium),
-    Font(R.font.d_din_bold, FontWeight.SemiBold),
-    Font(R.font.d_din_bold, FontWeight.Bold),
-)
-
-private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal,
-    tracking: Float = 0.25f) = TextStyle(fontFamily = NinetyFont, fontSize = size.sp,
-    lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.sp,
-    fontFeatureSettings = "tnum")
-
-internal val ActionTypography = type(13, 18, FontWeight.Bold, 1.05f)
-
-private val NinetyTypography = Typography(
-    displayLarge = type(40, 44, FontWeight.Bold, 1.6f),
-    displayMedium = type(34, 38, FontWeight.Bold, 1.3f),
-    displaySmall = type(30, 34, FontWeight.Bold, 1.2f),
-    headlineLarge = type(32, 36, FontWeight.Bold, 1.2f),
-    headlineMedium = type(29, 33, FontWeight.Bold, 1.1f),
-    headlineSmall = type(23, 27, FontWeight.Bold, 0.9f),
-    titleLarge = type(20, 25, FontWeight.Bold, 0.85f),
-    titleMedium = type(17, 22, FontWeight.Bold, 0.35f),
-    titleSmall = type(13, 18, FontWeight.Bold, 0.85f),
-    bodyLarge = type(16, 24, tracking = 0.32f),
-    bodyMedium = type(15, 22, tracking = 0.3f),
-    bodySmall = type(13, 19, tracking = 0f),
-    labelLarge = type(14, 20, FontWeight.Bold, 0.35f),
-    labelMedium = type(12, 17, tracking = 0.55f),
-    labelSmall = type(11, 15, tracking = 0.45f),
-)
 
 internal data class CautionColors(val foreground: Color, val container: Color)
+internal val LightCaution = CautionColors(LightPalette.warn, LightPalette.bg)
+internal val DarkCaution = CautionColors(DarkPalette.warn, DarkPalette.bg)
+internal val Palette.cardSurface: Color
+    get() = lerp(shadowLight, ink, .035f)
 
-internal val LightCaution = CautionColors(Color(0xFF78511B), Color(0xFFF8F1E6))
-internal val DarkCaution = CautionColors(Color(0xFFE9C487), Color(0xFF2B2217))
-private val LocalCautionColors = staticCompositionLocalOf { LightCaution }
-
+internal val LocalIslandInset = compositionLocalOf { Metrics.zero }
+internal val LocalPalette = compositionLocalOf { LightPalette }
+internal val LocalReducedMotion = compositionLocalOf { false }
 internal val MaterialTheme.caution: CautionColors
-    @Composable get() = LocalCautionColors.current
+    @Composable get() = with(LocalPalette.current) { CautionColors(warn, bg) }
 
 @Composable
-fun NinetyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
-        typography = NinetyTypography,
-        shapes = Shapes(extraSmall = NinetyDimensions.field, small = NinetyDimensions.panel,
-            medium = NinetyDimensions.panel, large = NinetyDimensions.panel,
-            extraLarge = RoundedCornerShape(16.dp)),
-        content = {
-            CompositionLocalProvider(LocalCautionColors provides if (dark) DarkCaution else LightCaution, content = content)
-        },
-    )
+private fun reducedMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    val key = Settings.Global.ANIMATOR_DURATION_SCALE
+    fun disabled() = Settings.Global.getFloat(resolver, key, 1f) == 0f
+    var reduced by remember(resolver) { mutableStateOf(disabled()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { reduced = disabled() }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return reduced
+}
+
+// Compose would otherwise skip even the handoff's reduced-motion color fade at scale zero.
+internal object ColorFadeScale : MotionDurationScale { override val scaleFactor = 1f }
+
+@Composable
+fun NinetyTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    hapticsEnabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val reduced = reducedMotion()
+    val target = if (dark) 1f else 0f
+    val mix = remember { Animatable(target) }
+    LaunchedEffect(target, reduced) {
+        if (mix.value != target) {
+            if (reduced) withContext(ColorFadeScale) {
+                mix.animateTo(target, tween(Motion.reducedFade, easing = Motion.standard))
+            } else mix.animateTo(target, tween(Motion.base, easing = Motion.standard))
+        }
+    }
+    val palette = LightPalette.blend(DarkPalette, mix.value)
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        LocalReducedMotion provides reduced,
+        LocalHaptics provides rememberHaptics(hapticsEnabled),
+    ) {
+        MaterialTheme(
+            colorScheme = palette.scheme(),
+            typography = NinetyTypography,
+            shapes = Shapes(extraSmall = NinetyDimensions.field, small = NinetyDimensions.panel,
+                medium = NinetyDimensions.panel, large = NinetyDimensions.panel,
+                extraLarge = RoundedCornerShape(RadiusTokens.cardLg)),
+            content = content,
+        )
+    }
 }

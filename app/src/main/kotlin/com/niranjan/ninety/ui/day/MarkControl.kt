@@ -1,33 +1,27 @@
 package com.niranjan.ninety.ui.day
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
+import com.niranjan.ninety.ui.designsystem.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.niranjan.ninety.R
 import com.niranjan.ninety.domain.AttendanceOutcome
-import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 
 @Composable
 internal fun MarkControl(
@@ -39,59 +33,63 @@ internal fun MarkControl(
     absentAction: String,
     onMark: (AttendanceOutcome) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(NinetyDimensions.tight)) {
+    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap14)) {
         MarkSegment(
-            R.string.present, R.drawable.ic_check, presentAction, "${tag}_present",
+            R.drawable.ic_check, presentAction, "${tag}_present",
             outcome == AttendanceOutcome.PRESENT, enabled, compact,
-            scheme.primaryContainer, scheme.onPrimaryContainer,
         ) { onMark(AttendanceOutcome.PRESENT) }
         MarkSegment(
-            R.string.absent, R.drawable.ic_close, absentAction, "${tag}_absent",
+            R.drawable.ic_close, absentAction, "${tag}_absent",
             outcome == AttendanceOutcome.ABSENT, enabled, compact,
-            scheme.errorContainer, scheme.onErrorContainer,
         ) { onMark(AttendanceOutcome.ABSENT) }
     }
 }
 
 @Composable
 private fun MarkSegment(
-    label: Int,
     icon: Int,
     action: String,
     tag: String,
     selected: Boolean,
     enabled: Boolean,
     compact: Boolean,
-    selectedBackground: Color,
-    selectedForeground: Color,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (selected) selectedForeground else scheme.onSurfaceVariant
-    val foreground = if (enabled) ink else ink.copy(alpha = 0.55f)
-    Box(
-        Modifier.widthIn(min = 56.dp).heightIn(min = 48.dp)
-            .testTag(tag)
-            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = action }
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            color = if (selected) selectedBackground else scheme.surface,
-            contentColor = foreground,
-            border = BorderStroke(NinetyDimensions.hairline,
-                if (enabled && selected) foreground else scheme.outlineVariant),
-            shape = NinetyDimensions.pill,
-        ) {
-            Box(
-                Modifier.widthIn(min = 52.dp).heightIn(min = 36.dp)
-                    .padding(horizontal = NinetyDimensions.small),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (compact) Icon(painterResource(icon), null, Modifier.size(18.dp))
-                else Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+    val palette = LocalPalette.current
+    val accent = if (icon == R.drawable.ic_check) palette.accent else palette.warn
+    val spec = tween<androidx.compose.ui.graphics.Color>(if (LocalReducedMotion.current) Motion.reducedFade else Motion.fast)
+    val fill by animateColorAsState(if (selected) accent else accent.copy(alpha = .18f).compositeOver(palette.shadowLight),
+        spec, label = "Attendance fill")
+    val tint by animateColorAsState(if (selected) palette.bg else accent, spec, label = "Attendance icon")
+    val size = if (compact) SizeTokens.calendarNumber else SizeTokens.attendButton
+    Box(Modifier.sizeIn(minWidth = SizeTokens.touchMin, minHeight = SizeTokens.touchMin).size(size).testTag(tag).semantics { contentDescription = action }
+        .softClick(if (selected) Depth.I2 else Depth.R1, enabled = enabled, selectedState = selected,
+            feedback = null, action = onClick).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+        val reduced = LocalReducedMotion.current
+        val draw = remember { androidx.compose.animation.core.Animatable(1f) }
+        var previous by remember { mutableStateOf(selected) }
+        LaunchedEffect(selected) {
+            if (selected && !previous && !reduced) {
+                draw.snapTo(0f)
+                draw.animateTo(1f, androidx.compose.animation.core.tween(Motion.base, delayMillis = Motion.glyphDelay, easing = Motion.decelerate))
+            } else draw.snapTo(1f)
+            previous = selected
+        }
+        androidx.compose.foundation.Canvas(Modifier.size(Metrics.gap22)) {
+            val unit = this.size.width / 24
+            fun line(x: Float, y: Float, endX: Float, endY: Float, fraction: Float) {
+                if (fraction <= 0) return
+                val part = fraction.coerceAtMost(1f)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(x * unit, y * unit),
+                    androidx.compose.ui.geometry.Offset((x + (endX - x) * part) * unit, (y + (endY - y) * part) * unit),
+                    strokeWidth = Metrics.iconStroke * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            if (icon == R.drawable.ic_check) {
+                line(5f, 12.5f, 9.5f, 17f, draw.value * 3)
+                line(9.5f, 17f, 19f, 7.5f, (draw.value * 3 - 1) / 2)
+            } else {
+                line(6f, 6f, 18f, 18f, draw.value * 2)
+                line(18f, 6f, 6f, 18f, draw.value * 2 - 1)
             }
         }
     }

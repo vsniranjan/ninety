@@ -49,14 +49,13 @@ data class SetupState(
     /** weekday -> slot -> draft course id */
     val timetable: Map<Pair<DayOfWeek, Int>, UUID> = emptyMap(),
     val enableReminder: Boolean = false,
-    val confirmEmptyTimetable: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
     val error: String? = null,
 ) {
     val stepCount: Int get() = 4
     val hasDraft: Boolean get() = semesterName.isNotBlank() || startDate != null || courses.isNotEmpty() ||
-        zoneId != ZoneId.systemDefault().id || enableReminder
+        enableReminder
 
     fun asksAboutPastAttendance(today: LocalDate): Boolean =
         startDate?.isBefore(today.minusDays(3)) == true
@@ -88,7 +87,6 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
 
     fun setSemesterName(value: String) = _state.update { it.copy(semesterName = value, error = null) }
     fun setStartDate(value: LocalDate) = _state.update { it.copy(startDate = value, error = null) }
-    fun setZone(value: String) = _state.update { it.copy(zoneId = value, error = null) }
 
     fun setEnterAttendanceSoFar(value: Boolean) = _state.update { it.copy(enterAttendanceSoFar = value) }
 
@@ -124,24 +122,18 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
         it.copy(timetable = next)
     }
 
-    fun copyDay(from: DayOfWeek, to: DayOfWeek) = _state.update { s ->
-        val source = s.timetable.filterKeys { it.first == from }.mapKeys { to to it.key.second }
-        s.copy(timetable = s.timetable.filterKeys { it.first != to } + source)
-    }
-
     fun next() {
-        if (_state.value.step == 2 && _state.value.timetable.isEmpty()) {
-            _state.update { it.copy(confirmEmptyTimetable = true) }
-            return
-        }
+        if (_state.value.step == 2 && _state.value.timetable.isEmpty()) return
         advance()
     }
 
     fun skipEmptyTimetable() {
-        if (_state.value.confirmEmptyTimetable) advance()
+        if (_state.value.step == 2 && _state.value.timetable.isEmpty()) advance()
     }
 
-    fun dismissEmptyTimetable() = _state.update { it.copy(confirmEmptyTimetable = false) }
+    fun editStep(step: Int) = _state.update { s ->
+        if (s.step == 3 && step in 0..2 && !s.saving) s.copy(step = step, error = null) else s
+    }
 
     private fun advance() {
         val s = _state.value
@@ -152,7 +144,7 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
         }
         if (error != null) _state.update { it.copy(error = error) }
         else _state.update { it.copy(step = (it.step + 1).coerceAtMost(it.stepCount - 1),
-            confirmEmptyTimetable = false, error = null) }
+            error = null) }
     }
 
     fun back() = _state.update { it.copy(step = (it.step - 1).coerceAtLeast(0), error = null) }
@@ -160,7 +152,6 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
     private fun validateSemester(s: SetupState): String? {
         if (s.semesterName.isBlank()) return "Enter a semester name."
         if (s.startDate == null) return "Choose the semester start date."
-        runCatching { ZoneId.of(s.zoneId) }.onFailure { return "Choose a valid timezone." }
         return null
     }
 

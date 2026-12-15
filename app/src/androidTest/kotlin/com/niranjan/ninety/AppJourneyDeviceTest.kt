@@ -72,10 +72,8 @@ class AppJourneyDeviceTest {
         }
         val weekday = if (collegeDay) today.dayOfWeek.value else 1
         rule.onNodeWithTag("weekday_$weekday").performScrollTo().activate()
-        armCourse("Operating Systems")
-        assignSlot(1)
-        armCourse("Networks Lab")
-        listOf(3, 4, 5).forEach(::assignSlot)
+        assignSlot(1, "Operating Systems")
+        listOf(3, 4, 5).forEach { assignSlot(it, "Networks Lab") }
         rule.onNodeWithTag("setup_action").performScrollTo().activate()   // Continue → review
 
         // --- Step 3: review and save. ---
@@ -182,37 +180,31 @@ class AppJourneyDeviceTest {
         rule.onNodeWithTag("confirm_action").activate()
         await { repo.observeAppState().first().activeSemesterId == null }
         rule.onNodeWithTag("browse_$semesterId").performScrollTo().activate()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Finished", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { exists("exit_browsed_semester") }
         rule.onNodeWithTag("tab_settings").activate()
         rule.onNodeWithTag("open_semester_$semesterId").performScrollTo().activate()
-        lifecycle.performScrollTo().activate()
-        await { repo.observeAppState().first().activeSemesterId == semesterId }
-        rule.onNodeWithTag("tab_today").activate()
-        rule.waitUntil(10_000) { exists("day_title") }
+        lifecycle.assertDoesNotExist()
+        rule.onNodeWithTag("delete_semester").assertExists()
+        assertTrue(repo.observeAppState().first().activeSemesterId == null)
     }
 
-    /** Types a course into the draft dialog and saves it. */
+    /** Adds a course using the inline composer. */
     private fun addCourse(name: String, lab: Boolean) {
         rule.waitUntil(10_000) { exists("add_course") }
-        rule.onNodeWithTag("add_course").activate()
         rule.waitUntil(5_000) { exists("draft_name") }
         rule.onNodeWithTag("draft_name").performTextInput(name)
         if (lab) {
             rule.onAllNodesWithText("Lab", substring = false).onFirst().activate()
         }
-        rule.onNodeWithTag("draft_save").activate()
+        rule.onNodeWithTag("add_course").activate()
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithTag("draft_name").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
-    private fun armCourse(courseName: String) {
-        rule.onNode(hasTestTag("timetable_course_chip") and hasText(courseName)).performScrollTo().activate()
-    }
-
-    /** Period rows for the selected weekday are ordered P1–P6. */
-    private fun assignSlot(slot: Int) {
+    private fun assignSlot(slot: Int, courseName: String) {
         rule.onAllNodesWithTag("setup_slot")[slot - 1].performScrollTo().activate()
+        rule.onNode(hasText(courseName) and hasAnyAncestor(isDialog())).performScrollTo().activate()
     }
 
     /** Use the exposed UI action directly; MIUI can drop injected touch on a clipped node. */

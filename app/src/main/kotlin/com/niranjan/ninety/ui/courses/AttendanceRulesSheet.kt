@@ -1,5 +1,6 @@
 package com.niranjan.ninety.ui.courses
 
+import com.niranjan.ninety.ui.designsystem.Metrics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,9 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.niranjan.ninety.R
-import com.niranjan.ninety.ui.designsystem.CapsText
+import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,20 +32,21 @@ internal fun AttendanceRulesSheet(onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = NinetyDimensions.sheet,
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
+        tonalElevation = Metrics.zero,
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = Metrics.gap24, end = Metrics.gap24, bottom = Metrics.gap16),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap12),
         ) {
-            CapsText(stringResource(R.string.attendance_rules_title), style = MaterialTheme.typography.titleLarge,
+            Text(stringResource(R.string.attendance_minimum), style = MaterialTheme.typography.labelLarge)
+            LabelText(stringResource(R.string.attendance_rules_title), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })
             for (paragraph in listOf(R.string.attendance_rules_credit, R.string.attendance_rules_exclusions,
                 R.string.attendance_rules_allowance)) {
                 Text(stringResource(paragraph), style = MaterialTheme.typography.bodyMedium)
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+            GhostButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).heightIn(min = Metrics.target)) {
                 Text(stringResource(R.string.done))
             }
         }

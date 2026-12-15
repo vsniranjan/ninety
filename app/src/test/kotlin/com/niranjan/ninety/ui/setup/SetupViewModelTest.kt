@@ -53,7 +53,6 @@ class SetupViewModelTest {
         val model = SetupViewModel(repository, db, clock)
         model.setSemesterName("Semester 5")
         model.setStartDate(LocalDate.of(2025, 1, 6))
-        model.setZone(zone.id)
         return model
     }
 
@@ -155,16 +154,11 @@ class SetupViewModelTest {
         model.next()
         model.next()
         assertEquals(2, model.state.value.step)
-        assertTrue(model.state.value.confirmEmptyTimetable)
-
-        model.dismissEmptyTimetable()
-        assertEquals(2, model.state.value.step)
-        assertFalse(model.state.value.confirmEmptyTimetable)
-
-        model.next()
         model.skipEmptyTimetable()
         assertEquals(3, model.state.value.step)
-        assertFalse(model.state.value.confirmEmptyTimetable)
+        model.editStep(1)
+        assertEquals(1, model.state.value.step)
+        assertEquals("Mathematics", model.state.value.courses.single().name)
     }
 
     @Test fun creatingReplacementFinishesThePreviousSemesterWhenSelected() = runTest(dispatcher) {
@@ -237,7 +231,6 @@ class SetupViewModelTest {
             reconcileReminders = { reconciled.complete(Unit) })
         model.setSemesterName("Semester 6")
         model.setStartDate(LocalDate.of(2025, 1, 8))
-        model.setZone(zone.id)
         model.addCourse(draft())
         model.setEnableReminder(true)
         model.save(settings = settings)
