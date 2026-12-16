@@ -11,13 +11,14 @@ class ThemeContrastTest {
     @Test fun lightComponentContrast() = verify(LightColors, LightCaution)
     @Test fun darkComponentContrast() = verify(DarkColors, DarkCaution)
 
-    @Test fun charcoalTilesInBothThemes() {
+    @Test fun cardsAndNavigationInBothThemes() {
         for (palette in listOf(LightPalette, DarkPalette)) {
-            with(DarkPalette) {
-                assertContrast("course title", ink, palette.tile, 4.5f)
-                assertContrast("period time", mute, palette.tile, 4.5f)
-                assertContrast("attendance accent", accent, palette.tile, 4.5f)
-                assertContrast("attendance warning", warn, palette.tile, 4.5f)
+            with(palette) {
+                assertContrast("selected navigation icon", accent, shadowDark, 3f)
+                assertContrast("course title", ink, shadowLight, 4.5f)
+                assertContrast("period time", mute, shadowLight, 4.5f)
+                assertContrast("attendance accent", accent, shadowLight, 4.5f)
+                assertContrast("attendance warning", warn, shadowLight, 4.5f)
             }
         }
     }

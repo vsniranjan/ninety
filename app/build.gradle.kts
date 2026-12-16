@@ -13,8 +13,8 @@ android {
         applicationId = "com.niranjan.ninety"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.1.1"
+        versionCode = 9
+        versionName = "1.1.2"
         testInstrumentationRunner = if (providers.gradleProperty("ninety.visualReview").orNull == "true")
             "com.niranjan.ninety.RedesignTestRunner" else "androidx.test.runner.AndroidJUnitRunner"
     }

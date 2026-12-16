@@ -42,14 +42,14 @@ internal fun Modifier.softClick(
 internal fun Segments(labels: List<String>, index: Int, modifier: Modifier = Modifier,
     icons: List<Int>? = null, tags: List<String>? = null, pagePosition: (() -> Float)? = null, onSelect: (Int) -> Unit) {
     val nav = icons != null
-    val colors = if (nav) DarkPalette else LocalPalette.current
+    val colors = LocalPalette.current
     val service = LocalHaptics.current
     val position = pagePosition ?: run {
         val animated = animateFloatAsState(index.toFloat(), tween(Motion.page, easing = Motion.standard))
         animated::value
     }
     val surface = if (nav) {
-        Modifier.clip(CircleShape).background(LocalPalette.current.tile, CircleShape)
+        Modifier.clip(CircleShape).background(colors.shadowLight, CircleShape)
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
     } else Modifier.neumorphic(Depth.I3, RoundedCornerShape(RadiusTokens.segmented))
     BoxWithConstraints(modifier.fillMaxWidth().then(surface)

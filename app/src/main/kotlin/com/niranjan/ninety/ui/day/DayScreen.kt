@@ -516,10 +516,10 @@ private fun Banner(text: String) {
 @Composable
 private fun ScheduleCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val palette = LocalPalette.current
-    Box(Modifier.fillMaxWidth().background(palette.tile, NinetyDimensions.panel).then(modifier)) {
+    Box(Modifier.fillMaxWidth().background(palette.shadowLight, NinetyDimensions.panel).then(modifier)) {
         Column(Modifier.heightIn(min = SizeTokens.courseRow + Metrics.gap16).padding(horizontal = Metrics.gap18, vertical = Metrics.gap12),
             verticalArrangement = Arrangement.Center) {
-            CharcoalTileContent(content)
+            content()
         }
     }
 }

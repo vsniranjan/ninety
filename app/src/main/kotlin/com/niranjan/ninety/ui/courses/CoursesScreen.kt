@@ -296,26 +296,23 @@ private fun CourseMessages(model: CoursesViewModel, snackbar: SnackbarHostState)
 @Composable
 private fun CourseRow(item: CourseStats, onClick: () -> Unit) {
     val summary = item.summary
-    val tile = LocalPalette.current.tile
-    CharcoalTileContent {
-        val colors = LocalPalette.current
-        val below = summary.standing() == CourseStanding.BELOW
-        val caption = if (summary.hasIncompleteData)
-            stringResource(R.string.course_unmarked_compact, summary.missingPastPeriods)
-        else attendanceAllowance(summary, compact = true)
-        Row(Modifier.fillMaxWidth().testTag("course_row_${item.course.id}")
-            .softClick(Depth.Flat, NinetyDimensions.panel, fill = tile,
-                actionLabel = stringResource(R.string.open_course, item.course.name), action = onClick)
-            .padding(horizontal = Metrics.gap16, vertical = Metrics.gap10),
-            horizontalArrangement = Arrangement.spacedBy(Metrics.gap16),
-            verticalAlignment = Alignment.CenterVertically) {
-            AttendanceRing(summary, if (below) colors.warn else colors.accent)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
-                Text(item.course.name, style = TypeTokens.itemTitle, color = colors.ink)
-                Text(caption, style = TypeTokens.caption, color = if (below || summary.hasIncompleteData) colors.warn else colors.mute)
-            }
-            Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18), tint = colors.mute)
+    val colors = LocalPalette.current
+    val below = summary.standing() == CourseStanding.BELOW
+    val caption = if (summary.hasIncompleteData)
+        stringResource(R.string.course_unmarked_compact, summary.missingPastPeriods)
+    else attendanceAllowance(summary, compact = true)
+    Row(Modifier.fillMaxWidth().testTag("course_row_${item.course.id}")
+        .softClick(Depth.Flat, NinetyDimensions.panel, fill = colors.shadowLight,
+            actionLabel = stringResource(R.string.open_course, item.course.name), action = onClick)
+        .padding(horizontal = Metrics.gap16, vertical = Metrics.gap10),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap16),
+        verticalAlignment = Alignment.CenterVertically) {
+        AttendanceRing(summary, if (below) colors.warn else colors.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
+            Text(item.course.name, style = TypeTokens.itemTitle, color = colors.ink)
+            Text(caption, style = TypeTokens.caption, color = if (below || summary.hasIncompleteData) colors.warn else colors.mute)
         }
+        Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18), tint = colors.mute)
     }
 }
 

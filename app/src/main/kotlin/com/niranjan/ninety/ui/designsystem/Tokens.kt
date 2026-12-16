@@ -24,7 +24,6 @@ internal data class Palette(
     val shadowDark: Color,
     val shadowLight: Color,
     val scrim: Color,
-    val tile: Color,
 ) {
     fun blend(to: Palette, fraction: Float) = Palette(
         bg = lerp(bg, to.bg, fraction),
@@ -36,7 +35,6 @@ internal data class Palette(
         shadowDark = lerp(shadowDark, to.shadowDark, fraction),
         shadowLight = lerp(shadowLight, to.shadowLight, fraction),
         scrim = lerp(scrim, to.scrim, fraction),
-        tile = lerp(tile, to.tile, fraction),
     )
 }
 
@@ -50,7 +48,6 @@ internal val LightPalette = Palette(
     shadowDark = Color(0xFFC6B7A5),
     shadowLight = Color(0xFFF9F2E9),
     scrim = Color(29f / 255f, 26f / 255f, 22f / 255f, 0.40f),
-    tile = Color(0xFF252729),
 )
 
 internal val DarkPalette = Palette(
@@ -63,7 +60,6 @@ internal val DarkPalette = Palette(
     shadowDark = Color(0xFF101112),
     shadowLight = Color(0xFF303234),
     scrim = Color(9f / 255f, 8f / 255f, 7f / 255f, 0.62f),
-    tile = Color(0xFF303234),
 )
 
 internal object SpaceTokens {

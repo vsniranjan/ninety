@@ -73,17 +73,6 @@ internal val DarkCaution = CautionColors(DarkPalette.warn, DarkPalette.bg)
 internal val Palette.cardSurface: Color
     get() = lerp(shadowLight, ink, .035f)
 
-// Schedule and course tiles have a charcoal surface in both modes.
-@Composable
-internal fun CharcoalTileContent(content: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalPalette provides DarkPalette,
-        androidx.compose.material3.LocalContentColor provides DarkPalette.ink,
-    ) {
-        MaterialTheme(colorScheme = DarkColors, content = content)
-    }
-}
-
 internal val LocalIslandInset = compositionLocalOf { Metrics.zero }
 internal val LocalPalette = compositionLocalOf { LightPalette }
 internal val LocalReducedMotion = compositionLocalOf { false }
