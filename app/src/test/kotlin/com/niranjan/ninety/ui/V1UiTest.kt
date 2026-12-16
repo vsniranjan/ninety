@@ -746,7 +746,7 @@ class V1UiTest {
             compose.onNodeWithTag("course_balance").assertDoesNotExist()
             compose.onNodeWithTag("tab_settings").performClick()
             compose.waitUntil(10_000) { exists("open_about") }
-            compose.onNodeWithTag("open_about").performScrollTo().performClick()
+            compose.onNodeWithTag("open_about").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("about_rules").performScrollTo().performClick()
             capture("about-$mode", compose.onNode(isDialog()))
             compose.onNodeWithContentDescription("Back").performClick()
