@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Build and install locally without changing published release artifacts.
+set -euo pipefail
+cd "$(dirname "$0")"
+adb -d get-state >/dev/null
+./gradlew :app:assembleRelease
+mkdir -p .toolchain
+out=$(mktemp -d .toolchain/phone.XXXXXXXX)
+trap 'rm -rf -- "$out"' EXIT
+NINETY_OUTPUT_DIR="$out" ./scripts/package_release.sh
+(cd "$out" && sha256sum -c SHA256SUMS.txt)
+adb -d install -r "$out"/Ninety-*.apk

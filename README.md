@@ -44,6 +44,10 @@ adb -e install -r app/build/outputs/apk/debug/app-debug.apk
 
 Use an emulator for development builds. For a personal phone, install the signed APK from GitHub Releases. Android only accepts updates signed with the same key.
 
+### Update your USB phone locally
+
+With the original release keystore configured and one USB debugging device authorized, run `./phone` from the project root. It builds the release, signs and verifies a temporary APK, then installs it in place. This updates your real installation and uses its attendance data. Save a backup before testing database changes. The command leaves the version unchanged and publishes nothing.
+
 ### Publishing a release
 
 Run `./gradlew :app:assembleRelease` to build the unsigned package. With the private release keystore configured locally, run `scripts/package_release.sh` to verify the signing identity and produce the APK and SHA-256 checksum. Publish those two files together. Use the same signed APK for phone installs and GitHub Releases.

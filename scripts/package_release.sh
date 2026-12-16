@@ -14,7 +14,7 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || $metadata == *application-debugg
     echo "Expected a non-debuggable Ninety release with a numeric version." >&2
     exit 1
 fi
-dest=".toolchain/releases/v$version"
+dest="${NINETY_OUTPUT_DIR:-.toolchain/releases/v$version}"
 mkdir -p "$dest"
 tmp=$(mktemp -d "$dest/.sign.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT

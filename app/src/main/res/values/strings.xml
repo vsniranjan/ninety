@@ -315,7 +315,7 @@
     <string name="reminder_later">Later</string>
     <string name="app_updates">App updates</string>
     <string name="automatic_updates">Check automatically</string>
-    <string name="updates_hint">Check GitHub once a day when you open Ninety. Your attendance stays on this device.</string>
+    <string name="updates_hint">Check GitHub once a day when you open Ninety.</string>
     <string name="check_updates">Check for updates</string>
     <string name="checking_updates">Checking GitHub…</string>
     <string name="update_current">Ninety %1$s is up to date.</string>
