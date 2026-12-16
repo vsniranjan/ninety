@@ -11,6 +11,17 @@ class ThemeContrastTest {
     @Test fun lightComponentContrast() = verify(LightColors, LightCaution)
     @Test fun darkComponentContrast() = verify(DarkColors, DarkCaution)
 
+    @Test fun charcoalTilesInBothThemes() {
+        for (palette in listOf(LightPalette, DarkPalette)) {
+            with(DarkPalette) {
+                assertContrast("course title", ink, palette.tile, 4.5f)
+                assertContrast("period time", mute, palette.tile, 4.5f)
+                assertContrast("attendance accent", accent, palette.tile, 4.5f)
+                assertContrast("attendance warning", warn, palette.tile, 4.5f)
+            }
+        }
+    }
+
     private fun verify(colors: ColorScheme, caution: CautionColors) {
         with(colors) {
             listOf(

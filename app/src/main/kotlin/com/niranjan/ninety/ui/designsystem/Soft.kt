@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.*
 internal fun Modifier.softClick(
     level: Depth = Depth.R1, shape: Shape = CircleShape, enabled: Boolean = true,
     selectedState: Boolean? = null, feedback: Haptic? = Haptic.TapSoft,
-    role: Role = Role.Button, actionLabel: String? = null, action: () -> Unit
+    role: Role = Role.Button, actionLabel: String? = null, fill: Color? = null, action: () -> Unit
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -28,7 +28,8 @@ internal fun Modifier.softClick(
     val scale by animateFloatAsState(if (pressed && !reduced) Motion.pressScale else 1f,
         tween(if (pressed) Motion.instant else Motion.fast, easing = Motion.standard))
     return graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .5f }
-        .neumorphic(if (enabled) level else Depth.Flat, shape, pressed)
+        .then(if (fill != null) Modifier.background(fill, shape)
+            else Modifier.neumorphic(if (enabled) level else Depth.Flat, shape, pressed))
         .then(if (focused) Modifier.border(Metrics.focusWidth, LocalPalette.current.accent, shape) else Modifier)
         .semantics { if (selectedState != null) selected = selectedState }
         .clickable(source, null, enabled, onClickLabel = actionLabel, role = role) {
@@ -41,14 +42,14 @@ internal fun Modifier.softClick(
 internal fun Segments(labels: List<String>, index: Int, modifier: Modifier = Modifier,
     icons: List<Int>? = null, tags: List<String>? = null, pagePosition: (() -> Float)? = null, onSelect: (Int) -> Unit) {
     val nav = icons != null
-    val colors = LocalPalette.current
+    val colors = if (nav) DarkPalette else LocalPalette.current
     val service = LocalHaptics.current
     val position = pagePosition ?: run {
         val animated = animateFloatAsState(index.toFloat(), tween(Motion.page, easing = Motion.standard))
         animated::value
     }
     val surface = if (nav) {
-        Modifier.clip(CircleShape).neumorphic(Depth.R2, CircleShape)
+        Modifier.clip(CircleShape).background(LocalPalette.current.tile, CircleShape)
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
     } else Modifier.neumorphic(Depth.I3, RoundedCornerShape(RadiusTokens.segmented))
     BoxWithConstraints(modifier.fillMaxWidth().then(surface)
@@ -57,11 +58,11 @@ internal fun Segments(labels: List<String>, index: Int, modifier: Modifier = Mod
         val height = if (nav) SizeTokens.navItem else SizeTokens.touchMin
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((width * position()).roundToPx(), 0) }.width(width).height(height)
             .padding(horizontal = Metrics.focusOffset)
-            .neumorphic(if (nav) Depth.I2 else Depth.R1, CircleShape))
+            .then(if (nav) Modifier.background(colors.shadowDark, CircleShape) else Modifier.neumorphic(Depth.R1, CircleShape)))
         Row {
             labels.forEachIndexed { i, label ->
                 val active = index == i
-                val tint by androidx.compose.animation.animateColorAsState(when { !active -> colors.mute; nav -> colors.ink; else -> colors.accent },
+                val tint by androidx.compose.animation.animateColorAsState(if (active) colors.accent else colors.mute,
                     tween(Motion.base))
                 val source = remember { MutableInteractionSource() }
                 val focused by source.collectIsFocusedAsState()

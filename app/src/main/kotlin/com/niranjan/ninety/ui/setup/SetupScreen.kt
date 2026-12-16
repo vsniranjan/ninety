@@ -423,7 +423,7 @@ private fun CoursesStep(state: SetupState, today: LocalDate, name: String, type:
         state.courses.forEach { course ->
             val edit = stringResource(R.string.setup_edit_course, course.name)
             Row(Modifier.fillMaxWidth().softClick(Depth.R2, NinetyDimensions.panel, actionLabel = edit,
-                action = { onEdit(course) }).background(LocalPalette.current.cardSurface, NinetyDimensions.panel)
+                fill = LocalPalette.current.cardSurface, action = { onEdit(course) })
                 .padding(start = Metrics.gap16, end = Metrics.gap12, top = Metrics.gap12, bottom = Metrics.gap12),
                 horizontalArrangement = Arrangement.spacedBy(Metrics.gap12), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

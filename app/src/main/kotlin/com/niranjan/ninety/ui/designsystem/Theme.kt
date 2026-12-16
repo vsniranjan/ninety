@@ -32,7 +32,8 @@ internal object NinetyDimensions {
     val touchTarget = SizeTokens.attendButton
     val pill = RoundedCornerShape(RadiusTokens.pill)
     val field = RoundedCornerShape(RadiusTokens.field)
-    val panel = RoundedCornerShape(RadiusTokens.card)
+    val panel = CardShape
+    val materialPanel = RoundedCornerShape(RadiusTokens.card)
     val listCard = RoundedCornerShape(RadiusTokens.menu)
     val sheet = RoundedCornerShape(topStart = RadiusTokens.sheetTop, topEnd = RadiusTokens.sheetTop)
 }
@@ -71,6 +72,17 @@ internal val LightCaution = CautionColors(LightPalette.warn, LightPalette.bg)
 internal val DarkCaution = CautionColors(DarkPalette.warn, DarkPalette.bg)
 internal val Palette.cardSurface: Color
     get() = lerp(shadowLight, ink, .035f)
+
+// Schedule and course tiles have a charcoal surface in both modes.
+@Composable
+internal fun CharcoalTileContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalPalette provides DarkPalette,
+        androidx.compose.material3.LocalContentColor provides DarkPalette.ink,
+    ) {
+        MaterialTheme(colorScheme = DarkColors, content = content)
+    }
+}
 
 internal val LocalIslandInset = compositionLocalOf { Metrics.zero }
 internal val LocalPalette = compositionLocalOf { LightPalette }
@@ -125,8 +137,8 @@ fun NinetyTheme(
         MaterialTheme(
             colorScheme = palette.scheme(),
             typography = NinetyTypography,
-            shapes = Shapes(extraSmall = NinetyDimensions.field, small = NinetyDimensions.panel,
-                medium = NinetyDimensions.panel, large = NinetyDimensions.panel,
+            shapes = Shapes(extraSmall = NinetyDimensions.field, small = NinetyDimensions.materialPanel,
+                medium = NinetyDimensions.materialPanel, large = NinetyDimensions.materialPanel,
                 extraLarge = RoundedCornerShape(RadiusTokens.cardLg)),
             content = content,
         )

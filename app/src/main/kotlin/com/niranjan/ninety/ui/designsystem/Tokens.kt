@@ -24,6 +24,7 @@ internal data class Palette(
     val shadowDark: Color,
     val shadowLight: Color,
     val scrim: Color,
+    val tile: Color,
 ) {
     fun blend(to: Palette, fraction: Float) = Palette(
         bg = lerp(bg, to.bg, fraction),
@@ -35,31 +36,34 @@ internal data class Palette(
         shadowDark = lerp(shadowDark, to.shadowDark, fraction),
         shadowLight = lerp(shadowLight, to.shadowLight, fraction),
         scrim = lerp(scrim, to.scrim, fraction),
+        tile = lerp(tile, to.tile, fraction),
     )
 }
 
 internal val LightPalette = Palette(
-    bg = Color(0xFFE6EAF2),
-    ink = Color(0xFF22263A),
-    mute = Color(0xFF50587A),
-    accent = Color(0xFF4338CA),
-    warn = Color(0xFFA33D0B),
-    danger = Color(0xFFB3261E),
-    shadowDark = Color(0xFFBFC5D4),
-    shadowLight = Color(0xFFFFFFFF),
-    scrim = Color(34f / 255f, 38f / 255f, 58f / 255f, 0.35f),
+    bg = Color(0xFFE2D6C8),
+    ink = Color(0xFF242526),
+    mute = Color(0xFF595147),
+    accent = Color(0xFF765015),
+    warn = Color(0xFF943B28),
+    danger = Color(0xFF972B30),
+    shadowDark = Color(0xFFC6B7A5),
+    shadowLight = Color(0xFFF9F2E9),
+    scrim = Color(29f / 255f, 26f / 255f, 22f / 255f, 0.40f),
+    tile = Color(0xFF252729),
 )
 
 internal val DarkPalette = Palette(
-    bg = Color(0xFF1F222B),
-    ink = Color(0xFFEEF0F8),
-    mute = Color(0xFFA3A9BF),
-    accent = Color(0xFFA5B4FF),
-    warn = Color(0xFFFFB085),
-    danger = Color(0xFFFF8A80),
-    shadowDark = Color(0xFF14161C),
-    shadowLight = Color(0xFF2A2E3A),
-    scrim = Color(0f / 255f, 0f / 255f, 0f / 255f, 0.55f),
+    bg = Color(0xFF1B1C1D),
+    ink = Color(0xFFFAF3E9),
+    mute = Color(0xFFC8BEB1),
+    accent = Color(0xFFE6B564),
+    warn = Color(0xFFFF9C80),
+    danger = Color(0xFFFF8886),
+    shadowDark = Color(0xFF101112),
+    shadowLight = Color(0xFF303234),
+    scrim = Color(9f / 255f, 8f / 255f, 7f / 255f, 0.62f),
+    tile = Color(0xFF303234),
 )
 
 internal object SpaceTokens {
