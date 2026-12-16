@@ -51,7 +51,6 @@ private fun SessionImage.toEntity() = SessionEntity(id, dayId, semesterId, cours
 private fun DayInstanceEntity.image() = DayImage(id, kind, holiday, copiedWeekday, revision)
 private fun DayInstanceEntity.deletedImage() = DayImage(id, kind, holiday, copiedWeekday, revision, semesterId, day)
 private fun AttendanceOutcomeEntity.image() = OutcomeImage(sessionId, true, kind, revision)
-private fun OpeningBalanceEntity.image() = BalanceImage(courseId, loggingStartDay, conducted, present, dutyLeave, revision)
 private fun missingOutcomeImage(sessionId: String) = OutcomeImage(sessionId, exists = false)
 
 private fun SessionRow.toFact(): PeriodFact = PeriodFact(
@@ -75,7 +74,6 @@ private class BatchBuilder(var label: String) {
     val days = mutableListOf<DayImage>()
     val sessions = mutableListOf<SessionImage>()
     val outcomes = mutableListOf<OutcomeImage>()
-    val balances = mutableListOf<BalanceImage>()
     val createdDays = mutableListOf<String>()
     val createdSessions = mutableListOf<String>()
     val createdVersions = mutableListOf<String>()
@@ -85,7 +83,7 @@ private class BatchBuilder(var label: String) {
     var resumedCourse: ResumedCourseImage? = null
     val expected = mutableMapOf<String, Long>()
     fun payload() = undoJson.encodeToString(UndoPayload.serializer(),
-        UndoPayload(label, days, sessions, outcomes, balances, createdDays, createdSessions,
+        UndoPayload(label, days, sessions, outcomes, emptyList(), createdDays, createdSessions,
             createdVersions, deletedDays, deletedSessions, expected, deletedVersions, resumedCourse))
 }
 
@@ -138,7 +136,8 @@ class RoomNinetyRepository(
             val startDay = semester?.startDay ?: 0L
             val byCourse = rows.groupBy { it.courseId }
             courses.map { course ->
-                val balance = balances[course.id]?.let {
+                // Older setups could defer logging even with no imported attendance.
+                val balance = balances[course.id]?.takeIf { it.conducted > 0 }?.let {
                     OpeningBalance(course.id.toUuid(), LocalDate.ofEpochDay(it.loggingStartDay),
                         it.conducted, it.present, it.dutyLeave)
                 } ?: OpeningBalance(course.id.toUuid(), LocalDate.ofEpochDay(startDay))
@@ -244,7 +243,7 @@ class RoomNinetyRepository(
             rows.filter { row ->
                 row.outcomeKind == null && row.counting && !row.cancelled && !row.suppressed &&
                     !row.holiday && row.day < through.toEpochDay() &&
-                    row.day >= (balances[row.courseId]?.loggingStartDay ?: Long.MIN_VALUE)
+                    row.day >= (balances[row.courseId]?.takeIf { it.conducted > 0 }?.loggingStartDay ?: Long.MIN_VALUE)
             }.map { LocalDate.ofEpochDay(it.day) }.distinct().sorted()
         }
 
@@ -283,14 +282,24 @@ class RoomNinetyRepository(
     // ---------------------------------------------------------------- generation
 
     override suspend fun ensureMaterialized(semesterId: UUID) {
-        val semester = setup.semester(semesterId.toString()) ?: return
-        val today = today(zoneOf(semester))
-        val ceiling = ceiling(semester, today)
-        val versions = loadVersions(semester.id)
-        if (versions.isEmpty()) return
-        val from = maxOf(semester.startDay, (semester.materializedDay ?: (semester.startDay - 1)) + 1)
-        if (from > ceiling.toEpochDay()) return
         database.withTransaction {
+            val semester = setup.semester(semesterId.toString()) ?: return@withTransaction
+            val ceiling = ceiling(semester, today(zoneOf(semester)))
+            val first = schedule.versions(semester.id).firstOrNull() ?: return@withTransaction
+            val from = maxOf(semester.startDay, (semester.materializedDay ?: (semester.startDay - 1)) + 1)
+            // Before this fix, skipping setup left a gap before the first saved timetable.
+            // Fill just that prefix once, retaining later revisions and their effective dates.
+            if (!semester.archived && first.effectiveDay > semester.startDay && first.effectiveDay <= ceiling.toEpochDay()) {
+                val id = UUID.randomUUID().toString()
+                schedule.insertVersion(first.copy(id = id, effectiveDay = semester.startDay))
+                schedule.insertSlots(schedule.slots(first.id).map { it.copy(versionId = id) })
+                val prefix = loadVersions(semester.id)
+                for (day in semester.startDay until minOf(from, first.effectiveDay)) {
+                    reconcileDay(semester, LocalDate.ofEpochDay(day), prefix, null, null)
+                }
+            }
+            if (from > ceiling.toEpochDay()) return@withTransaction
+            val versions = loadVersions(semester.id)
             var day = LocalDate.ofEpochDay(from)
             while (!day.isAfter(ceiling)) {
                 reconcileDay(semester, day, versions, null, null)
@@ -384,21 +393,11 @@ class RoomNinetyRepository(
         requireUserRule(setupData.name.isNotBlank()) { "Enter a semester name." }
         require(setupData.courses.isNotEmpty()) { "Add at least one course." }
         val zone = validatedZone(setupData.zoneId)
-        val today = today(zone)
         val names = setupData.courses.map { it.input.name.trim().lowercase(Locale.ROOT) }
         requireUserRule(names.distinct().size == names.size) { "Course names must be unique within a semester." }
         val start = setupData.startDate
         setupData.courses.forEach { cs ->
             requireUserRule(cs.input.name.isNotBlank()) { "Enter a course name." }
-            val b = cs.balance
-            if (b != null) {
-                require(b.courseId == cs.courseId) { "Invalid course ownership." }
-                requireUserRule(!b.loggingStartDate.isBefore(start)) { "First logging date cannot precede the semester start." }
-                requireUserRule(b.conducted == 0L || b.loggingStartDate.isAfter(start)) {
-                    "Opening attendance needs historical dates before the first logging date." }
-                requireUserRule(b.conducted == 0L || !b.loggingStartDate.isAfter(today)) {
-                    "Historical attendance cannot start in the future." }
-            }
         }
         val courseIds = setupData.courses.map { it.courseId.toString() }.toSet()
         requireUserRule(setupData.timetable.assignments.values.flatMap { it.values }.all { it.toString() in courseIds }) {
@@ -409,9 +408,7 @@ class RoomNinetyRepository(
                 start.toEpochDay(), zone.id))
             setupData.courses.forEach { cs ->
                 setup.insertCourse(cs.toStoredCourse(semesterId))
-                val b = cs.balance ?: OpeningBalance(cs.courseId, start)
-                setup.insertBalance(OpeningBalanceEntity(cs.courseId.toString(),
-                    b.loggingStartDate.toEpochDay(), b.conducted, b.present, b.dutyLeave))
+                setup.insertBalance(OpeningBalanceEntity(cs.courseId.toString(), start.toEpochDay(), 0, 0, 0))
             }
             if (!setupData.timetable.isEmpty()) {
                 val versionId = UUID.randomUUID().toString()
@@ -496,19 +493,12 @@ class RoomNinetyRepository(
         val start = LocalDate.ofEpochDay(semester.startDay)
         val name = courseSetup.input.name.trim()
         requireUserRule(name.isNotEmpty()) { "Enter a course name." }
-        courseSetup.balance?.let { b ->
-            requireUserRule(!b.loggingStartDate.isBefore(start)) { "First logging date cannot precede the semester start." }
-            requireUserRule(b.conducted == 0L || b.loggingStartDate.isAfter(start)) {
-                "Opening attendance needs historical dates before the first logging date." }
-        }
         database.withTransaction {
             requireUserRule(setup.courses(semester.id).none { it.name.equals(name, ignoreCase = true) }) {
                 "Course names must be unique within a semester."
             }
             setup.insertCourse(courseSetup.toStoredCourse(semesterId))
-            val b = courseSetup.balance ?: OpeningBalance(courseSetup.courseId, start)
-            setup.insertBalance(OpeningBalanceEntity(courseSetup.courseId.toString(),
-                b.loggingStartDate.toEpochDay(), b.conducted, b.present, b.dutyLeave))
+            setup.insertBalance(OpeningBalanceEntity(courseSetup.courseId.toString(), start.toEpochDay(), 0, 0, 0))
         }
     }
 
@@ -571,29 +561,6 @@ class RoomNinetyRepository(
         }
     }
 
-    override suspend fun correctOpeningBalance(balance: OpeningBalance) {
-        val course = setup.course(balance.courseId.toString()) ?: throw IllegalArgumentException("Unknown course.")
-        val semester = setup.semester(course.semesterId) ?: throw IllegalArgumentException("Unknown semester.")
-        val start = LocalDate.ofEpochDay(semester.startDay)
-        requireUserRule(!balance.loggingStartDate.isBefore(start)) { "First logging date cannot precede the semester start." }
-        requireUserRule(balance.conducted == 0L || balance.loggingStartDate.isAfter(start)) {
-            "Opening attendance needs historical dates before the first logging date." }
-        database.withTransaction {
-            val existing = setup.balance(balance.courseId.toString())
-                ?: throw UserFacingException("Attendance before you started tracking is unavailable for this course.")
-            if (existing.loggingStartDay != balance.loggingStartDate.toEpochDay()) {
-                val hasRecorded = journal.sessionRowsForCourse(semester.id, course.id)
-                    .any { it.outcomeKind != null }
-                requireUserRule(!hasRecorded) { "The first logging date is locked once attendance is recorded." }
-            }
-            val batch = BatchBuilder("Opening balance updated")
-            batch.balances += existing.image()
-            check(setup.updateBalance(course.id, balance.loggingStartDate.toEpochDay(), balance.conducted,
-                balance.present, balance.dutyLeave) == 1)
-            recordBatch("opening_balance", batch)
-        }
-    }
-
     override suspend fun updatePreferences(theme: String, haptics: Boolean, reminderEnabled: Boolean, reminderMinute: Int) {
         require(theme in setOf("SYSTEM", "LIGHT", "DARK"))
         requireUserRule(reminderMinute in 0..1439) { "Choose a valid reminder time." }
@@ -612,33 +579,38 @@ class RoomNinetyRepository(
 
     override suspend fun saveTemplate(semesterId: UUID, template: WeekTemplate, effectiveFrom: LocalDate): List<ConflictInfo> {
         val semester = setup.semester(semesterId.toString()) ?: throw IllegalArgumentException("Unknown semester.")
-        requireUserRule(!effectiveFrom.isBefore(today(zoneOf(semester)))) {
-            "Timetable changes apply from today or a future date. Edit past days directly." }
         val conflicts = mutableListOf<ConflictInfo>()
         database.withTransaction {
+            val today = today(zoneOf(semester))
+            val first = schedule.versions(semester.id).isEmpty()
+            val start = if (first) LocalDate.ofEpochDay(semester.startDay) else effectiveFrom
+            requireUserRule(first || !start.isBefore(today)) {
+                "Timetable changes apply from today or a future date. Edit past days directly." }
+            requireUserRule(!first || !template.isEmpty()) { "Add a class to the timetable." }
             validateTemplate(semester.id, template)
             val batch = BatchBuilder("Timetable updated")
-            schedule.versionAt(semester.id, effectiveFrom.toEpochDay())?.let { previous ->
+            schedule.versionAt(semester.id, start.toEpochDay())?.let { previous ->
                 batch.deletedVersions += VersionImage(previous.id, previous.semesterId,
                     previous.effectiveDay, previous.createdAt,
                     schedule.slots(previous.id).map { VersionSlotImage(it.weekday, it.slot, it.courseId) })
                 schedule.deleteVersion(previous.id)
             }
             val versionId = UUID.randomUUID().toString()
-            schedule.insertVersion(ScheduleVersionEntity(versionId, semester.id, effectiveFrom.toEpochDay(), now()))
+            schedule.insertVersion(ScheduleVersionEntity(versionId, semester.id, start.toEpochDay(), now()))
             schedule.insertSlots(template.assignments.flatMap { (weekday, slots) ->
                 slots.map { (slot, course) -> TemplateSlotEntity(versionId, weekday.value, slot, course.toString()) }
             })
             batch.createdVersions += versionId
-            val through = semester.materializedDay
-            if (through != null && through >= effectiveFrom.toEpochDay()) {
+            val through = ceiling(semester, today).toEpochDay()
+            if (through >= start.toEpochDay()) {
                 val versions = loadVersions(semester.id)
-                var day = effectiveFrom.toEpochDay()
+                var day = start.toEpochDay()
                 while (day <= through) {
                     reconcileDay(semester, LocalDate.ofEpochDay(day), versions, batch, conflicts)
                     day += 1
                 }
             }
+            if (first && through >= semester.startDay) setup.setMaterializedDay(semester.id, through)
             recordBatch("schedule", batch)
         }
         return conflicts
@@ -647,11 +619,13 @@ class RoomNinetyRepository(
     override suspend fun previewTemplateConflicts(semesterId: UUID, template: WeekTemplate, effectiveFrom: LocalDate): List<ConflictInfo> {
         val semester = setup.semester(semesterId.toString()) ?: throw IllegalArgumentException("Unknown semester.")
         validateTemplate(semester.id, template)
-        val versions = loadVersions(semester.id).filter { it.effectiveFrom != effectiveFrom } +
-            ScheduleVersion(UUID.randomUUID(), semesterId, effectiveFrom, template)
+        val existing = loadVersions(semester.id)
+        val start = if (existing.isEmpty()) LocalDate.ofEpochDay(semester.startDay) else effectiveFrom
+        val versions = existing.filter { it.effectiveFrom != start } +
+            ScheduleVersion(UUID.randomUUID(), semesterId, start, template)
         val conflicts = mutableListOf<ConflictInfo>()
-        val through = semester.materializedDay ?: return emptyList()
-        var day = effectiveFrom.toEpochDay()
+        val through = ceiling(semester, today(zoneOf(semester))).toEpochDay()
+        var day = start.toEpochDay()
         while (day <= through) {
             val date = LocalDate.ofEpochDay(day)
             val entity = journal.day(semester.id, day)
@@ -695,7 +669,6 @@ class RoomNinetyRepository(
         batch.sessions.forEach { batch.expected["s:${it.id}"] = journal.session(it.id)?.revision ?: -1 }
         batch.days.forEach { batch.expected["d:${it.id}"] = journal.dayById(it.id)?.revision ?: -1 }
         batch.outcomes.forEach { batch.expected["o:${it.sessionId}"] = journal.outcome(it.sessionId)?.revision ?: -1 }
-        batch.balances.forEach { batch.expected["b:${it.courseId}"] = setup.balance(it.courseId)?.revision ?: -1 }
         batch.createdSessions.forEach { batch.expected["s:$it"] = journal.session(it)?.revision ?: -1 }
         batch.createdDays.forEach { batch.expected["d:$it"] = journal.dayById(it)?.revision ?: -1 }
         batch.deletedSessions.forEach { batch.expected["s:${it.id}"] = -1 }

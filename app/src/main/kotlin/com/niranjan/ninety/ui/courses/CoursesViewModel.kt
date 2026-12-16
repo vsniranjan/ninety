@@ -6,7 +6,6 @@ import com.niranjan.ninety.data.CourseInput
 import com.niranjan.ninety.data.CourseSetup
 import com.niranjan.ninety.data.CourseStats
 import com.niranjan.ninety.data.NinetyRepository
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.ui.guard
 import java.time.LocalDate
 import java.util.UUID
@@ -49,7 +48,6 @@ class CoursesViewModel(
 
     fun resumeCourse(courseId: UUID) = act { repository.resumeCourse(courseId) }
 
-    fun correctBalance(balance: OpeningBalance) = act { repository.correctOpeningBalance(balance) }
 
     private fun act(block: suspend () -> Unit) {
         viewModelScope.launch { messages.guard(block) }

@@ -17,11 +17,6 @@ internal fun displayMessage(message: String): String {
         "Holiday reversed" -> R.string.holiday_restored
         "Copied timetable" -> R.string.day_timetable_updated
         "Opening balance updated" -> R.string.updated_before_tracking
-        "First logging date cannot precede the semester start." -> R.string.tracking_date_not_before_start
-        "Opening attendance needs historical dates before the first logging date." -> R.string.tracking_date_after_start
-        "Historical attendance cannot start in the future." -> R.string.tracking_date_by_today
-        "The first logging date is locked once attendance is recorded." -> R.string.balance_date_locked
-        "Attendance before you started tracking is unavailable for this course." -> R.string.before_tracking_unavailable
         "Another semester is already active." -> R.string.reopen_requires_no_current
         "Only the active semester can be marked done." -> R.string.only_finish_current
         "Retired courses cannot stay on the timetable." -> R.string.stopped_course_timetable

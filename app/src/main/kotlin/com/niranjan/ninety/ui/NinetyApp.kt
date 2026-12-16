@@ -323,7 +323,7 @@ private fun MainScaffold(appModel: AppViewModel) {
                                                 archived = archived, semesterStart = requireNotNull(semesterStart), resetToToday = todayReset)
                                         }
                                         ROUTE_COURSES -> SemesterContent(semesterId, openSettings) { id ->
-                                            CoursesScreen(id, requireNotNull(semesterStart), today, snackbar,
+                                            CoursesScreen(id, today, snackbar,
                                                 onEditTimetable = { openTimetable(ROUTE_COURSES) },
                                                 onOpenCourse = { nav.navigate("courses/detail/$it") })
                                         }
@@ -375,7 +375,7 @@ private fun MainScaffold(appModel: AppViewModel) {
                             navArgument("origin") { type = NavType.StringType; defaultValue = ROUTE_COURSES },
                         )) {
                             SemesterContent(semesterId, openSettings) { id ->
-                                TimetableScreen(id, today, snackbar, modifier = Modifier.backLayer(editorMotion),
+                                TimetableScreen(id, requireNotNull(semesterStart), today, snackbar, modifier = Modifier.backLayer(editorMotion),
                                     registerExitHandler = { timetableExit = it })
                             }
                         }

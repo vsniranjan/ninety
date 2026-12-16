@@ -60,12 +60,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
@@ -93,6 +91,9 @@ import com.niranjan.ninety.ui.designsystem.NinetyMenu
 import com.niranjan.ninety.ui.designsystem.OutcomeChip
 import com.niranjan.ninety.ui.designsystem.PrimaryAction
 import com.niranjan.ninety.ui.displayMessage
+import androidx.compose.foundation.text.TextAutoSize
+import com.niranjan.ninety.ui.short
+import com.niranjan.ninety.ui.shortName
 import com.niranjan.ninety.ui.fullName
 import com.niranjan.ninety.ui.long
 import com.niranjan.ninety.ui.ninetyViewModel
@@ -167,7 +168,7 @@ fun DayScreen(semesterId: UUID, initialDate: LocalDate?, today: LocalDate,
                     ActionRow(R.drawable.ic_history,
                         pluralStringResource(R.plurals.catch_up_earlier_days, earlierIncomplete.size, earlierIncomplete.size),
                         onClick = { if (!busy) openDate(oldest, catchUp = true) }, showChevron = true,
-                        modifier = Modifier.testTag("catch_up").padding(bottom = Metrics.gap12))
+                        modifier = Modifier.testTag("catch_up").padding(top = Metrics.gap12))
                 }
             },
             nextUnmarked = if (catchingUp) earlierIncomplete.firstOrNull { it != date }?.let { next ->
@@ -332,7 +333,6 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
     val recorded = day.recorded
     val remaining = total - recorded
     val complete = !day.future && !day.holiday && total > 0 && remaining == 0
-    val hasUnmarked = remaining > 0 && !day.holiday && !day.future
     val hasSchedule = day.extras.isNotEmpty() ||
         day.groups.any { group -> group.cells.any { it.session != null || it.projectedCourseId != null } }
     var showHolidaySchedule by rememberSaveable(day.holiday) { mutableStateOf(false) }
@@ -358,18 +358,35 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
         Row(Modifier.fillMaxWidth().padding(horizontal = SpaceTokens.screenX).padding(top = Metrics.gap8),
             verticalAlignment = Alignment.CenterVertically) {
             val feedback = LocalHaptics.current
-            Column(Modifier.weight(1f).testTag("day_title").semantics { contentDescription = day.date.long(); heading() }
+            BoxWithConstraints(Modifier.weight(1f).padding(end = Metrics.gap8)
+                .testTag("day_title").semantics { contentDescription = day.date.long(); heading() }
                 .clickable(enabled = !busy) { feedback.play(Haptic.SheetOpen); onPickDate() }) {
-                Text(day.date.dayOfWeek.fullName(), style = TypeTokens.display)
-                Text(day.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")),
-                    style = TypeTokens.caption, color = LocalPalette.current.mute)
+                val compact = maxWidth < with(LocalDensity.current) { TypeTokens.rowTitle.fontSize.toDp() * 7 }
+                Column {
+                    Text(if (compact) day.date.dayOfWeek.shortName() else day.date.dayOfWeek.fullName(),
+                        style = TypeTokens.display, maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(TypeTokens.rowTitle.fontSize, TypeTokens.display.fontSize))
+                    Text(if (compact) day.date.short() else day.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")),
+                        style = TypeTokens.caption, color = LocalPalette.current.mute)
+                }
+            }
+            if (writable && total > 0) {
+                val label = when {
+                    complete -> stringResource(R.string.mark_progress, recorded, total)
+                    recorded == 0 -> stringResource(R.string.mark_all_present)
+                    else -> stringResource(R.string.mark_remaining_present)
+                }
+                ActionIcon(R.drawable.ic_check_all, label, onMarkAll,
+                    modifier = Modifier.testTag(if (complete) "day_complete" else "mark_all"),
+                    enabled = !busy && !complete, tint = LocalPalette.current.accent, feedback = null)
+                Spacer(Modifier.width(Metrics.gap4))
             }
             ActionIcon(R.drawable.ic_back, stringResource(R.string.previous_day), onPrev,
                 enabled = !busy, modifier = Modifier.testTag("previous_day"), feedback = Haptic.DaySelect)
-            Spacer(Modifier.width(Metrics.gap12))
+            Spacer(Modifier.width(Metrics.gap4))
             ActionIcon(R.drawable.ic_forward, stringResource(R.string.next_day), onNext,
                 enabled = !busy, modifier = Modifier.testTag("next_day"), feedback = Haptic.DaySelect)
-            Spacer(Modifier.width(Metrics.gap12))
+            Spacer(Modifier.width(Metrics.gap4))
             Box {
                 ActionIcon(R.drawable.ic_more, stringResource(R.string.day_actions), { onMenu(true) },
                     Modifier.testTag("day_menu"), !busy, feedback = Haptic.SheetOpen)
@@ -395,7 +412,7 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
         }
 
         Column(Modifier.weight(1f).fadingScroll(tabScrollState()).padding(horizontal = SpaceTokens.screenX, vertical = SpaceTokens.itemGap)) {
-        if (!isToday && !hasUnmarked && !complete) returnToToday()
+        if (!isToday) returnToToday()
         if (day.future) Banner(stringResource(R.string.mark_future_day))
         if (beforeSemester) {
             if (!hasSchedule && !day.holiday) {
@@ -412,59 +429,6 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
                     else stringResource(R.string.day_timetable_edited))
             }
             day.weekend && hasSchedule -> Banner(stringResource(R.string.weekend))
-        }
-        catchUp()
-        if (complete) {
-            Row(Modifier.fillMaxWidth().padding(vertical = Metrics.gap8)
-                .testTag("day_complete").semantics { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
-                Icon(painterResource(R.drawable.ic_check), null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Metrics.gap18))
-                val outcomes = (day.groups.flatMap { it.cells.mapNotNull { cell -> cell.session } } + day.extras)
-                    .filter { it.counting && it.loggable && it.recorded }
-                val present = outcomes.count { it.outcome == AttendanceOutcome.PRESENT }
-                val absent = outcomes.count { it.outcome == AttendanceOutcome.ABSENT }
-                val summary = stringResource(R.string.all_marked, total, present, absent)
-                val dutyLeave = outcomes.count { it.outcome == AttendanceOutcome.DUTY_LEAVE }
-                Text(if (dutyLeave > 0) stringResource(R.string.day_duty_leave_total, summary, dutyLeave) else summary,
-                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                if (!isToday) returnToToday()
-            }
-        } else if (hasUnmarked) {
-            val palette = LocalPalette.current
-            val progress = stringResource(R.string.mark_progress, recorded, total)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
-                if (!isToday) returnToToday() else {
-                    Box(Modifier.heightIn(min = SizeTokens.touchMin), contentAlignment = Alignment.CenterStart) {
-                        Text(pluralStringResource(R.plurals.period_count, total, total),
-                            style = TypeTokens.itemTitle, color = palette.ink,
-                            modifier = Modifier.semantics { stateDescription = progress })
-                    }
-                }
-                if (writable) {
-                    val label = stringResource(if (recorded == 0) R.string.mark_all_present else R.string.mark_remaining_present)
-                    Row(Modifier.testTag("mark_all").heightIn(min = SizeTokens.touchMin)
-                        .softClick(Depth.Flat, enabled = !busy, feedback = null, action = onMarkAll)
-                        .background(palette.accent.copy(alpha = .13f), CircleShape)
-                        .padding(horizontal = Metrics.gap16, vertical = Metrics.gap8),
-                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap8),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_check_all), null, Modifier.size(Metrics.gap20), tint = palette.accent)
-                        Text(label, style = TypeTokens.label, color = palette.accent)
-                    }
-                }
-            }
-            Spacer(Modifier.height(Metrics.gap12))
-        } else if (hasSchedule && !day.future && !day.holiday) {
-            Banner(stringResource(R.string.no_attendance_to_mark))
-        }
-        if (nextUnmarked != null && (remaining == 0 || day.holiday)) {
-            GhostButton(onClick = nextUnmarked, enabled = !busy,
-                modifier = Modifier.heightIn(min = Metrics.target).testTag("next_unmarked_day")) {
-                Text(stringResource(R.string.next_unmarked_day))
-            }
         }
         if (day.holiday && hasSchedule) {
             GhostButton(onClick = { showHolidaySchedule = !showHolidaySchedule },
@@ -501,6 +465,13 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
             }
         }
 
+        catchUp()
+        if (nextUnmarked != null && (remaining == 0 || day.holiday)) {
+            GhostButton(onClick = nextUnmarked, enabled = !busy,
+                modifier = Modifier.heightIn(min = Metrics.target).testTag("next_unmarked_day")) {
+                Text(stringResource(R.string.next_unmarked_day))
+            }
+        }
         Spacer(Modifier.height(Metrics.gap12 + LocalIslandInset.current))
         }
     }

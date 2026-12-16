@@ -13,7 +13,6 @@ import androidx.test.runner.AndroidJUnitRunner
 import com.niranjan.ninety.data.*
 import com.niranjan.ninety.domain.AttendanceOutcome
 import com.niranjan.ninety.domain.CourseType
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.domain.WeekTemplate
 import com.niranjan.ninety.ui.long
 import java.io.File
@@ -69,17 +68,19 @@ class RedesignDeviceTest {
         val network = CourseSetup(input = CourseInput("Computer Networks", CourseType.THEORY))
         val lab = CourseSetup(input = CourseInput("Networks Lab", CourseType.LAB))
         val math = CourseSetup(input = CourseInput("Engineering Mathematics and Applied Computational Methods", CourseType.THEORY))
-        fun balanced(c: CourseSetup, n: Long, p: Long, leave: Long = 0) =
-            c.copy(balance = OpeningBalance(c.courseId, today, n, p, leave))
         repo.createSemester(SemesterSetup("Previous semester", today.minusDays(42),
             ZoneId.systemDefault().id, listOf(CourseSetup(input = os.input)), WeekTemplate()))
         val semester = repo.createSemester(SemesterSetup("Semester 5", today.minusDays(28),
-            ZoneId.systemDefault().id, listOf(balanced(os, 40, 38), balanced(network, 36, 32),
-                balanced(lab, 18, 15, 2), balanced(math, 30, 27)),
+            ZoneId.systemDefault().id, listOf(os, network, lab, math),
             WeekTemplate(DayOfWeek.entries.take(5).associateWith {
                 mapOf(1 to os.courseId, 2 to network.courseId, 3 to lab.courseId,
                     4 to lab.courseId, 5 to lab.courseId, 6 to math.courseId)
             })))
+        val dao = app.container.database.setupDao()
+        dao.updateBalance(os.courseId.toString(), today.toEpochDay(), 40, 38, 0)
+        dao.updateBalance(network.courseId.toString(), today.toEpochDay(), 36, 32, 0)
+        dao.updateBalance(lab.courseId.toString(), today.toEpochDay(), 18, 15, 2)
+        dao.updateBalance(math.courseId.toString(), today.toEpochDay(), 30, 27, 0)
         repo.updatePreferences("LIGHT", false, false, 1140)
         repo.ensureMaterialized(semester)
         if (today.dayOfWeek.value > 5) repo.copyWeekday(semester, today, DayOfWeek.MONDAY)
@@ -177,15 +178,7 @@ class RedesignDeviceTest {
                 ui.onNodeWithTag("course_rename").performClick()
                 capture("phone-light-course-rename")
                 cancel()
-                ui.onNodeWithTag("course_balance").performScrollTo().performClick()
-                capture("phone-light-course-balance")
-                ui.onNode(hasSetTextAction() and hasText("Duty leave")).performScrollTo().performTextReplacement("1")
-                ui.onNodeWithText("Save", substring = false).performClick()
-                withTimeout(10_000) {
-                    repo.observeCourseStats(semester, today).first { courses ->
-                        courses.single { it.course.id == os.courseId.toString() }.balance.dutyLeave == 1L
-                    }
-                }
+                ui.onNodeWithTag("course_balance").assertDoesNotExist()
                 ui.onNodeWithTag("course_stop").performScrollTo().performClick()
                 capture("phone-light-course-stop")
                 cancel()
@@ -267,7 +260,7 @@ class RedesignDeviceTest {
             .map { it.entity.id }.toSet())
     }
 
-    @Test fun addCourseWithAttendanceSoFarOffersTimetable() = runBlocking {
+    @Test fun addCourseWithoutPastTotalsOffersTimetable() = runBlocking {
         val initial = CourseSetup(input = CourseInput("Operating Systems", CourseType.THEORY))
         val semester = repo.createSemester(SemesterSetup("Course add fixture", today.minusDays(7),
             ZoneId.systemDefault().id, listOf(initial), WeekTemplate()))
@@ -277,19 +270,15 @@ class RedesignDeviceTest {
         ui.onNodeWithTag("courses_list").performScrollToNode(hasTestTag("add_course"))
         ui.onNodeWithTag("add_course").performClick()
         ui.onNodeWithTag("course_name").performTextInput("Databases")
-        ui.onNodeWithText("Attendance so far").performScrollTo().performClick()
-        ui.onNodeWithText("Classes held").performScrollTo().performTextReplacement("10")
-        ui.onNodeWithText("Attended in person").performScrollTo().performTextReplacement("8")
-        ui.onNodeWithText("Duty leave").performScrollTo().performTextReplacement("1")
+        ui.onNodeWithText("Attendance so far").assertDoesNotExist()
         ui.onNodeWithTag("course_save").assertIsEnabled().performClick()
 
         val saved = withTimeout(10_000) {
             repo.observeCourseStats(semester, today).first { list -> list.any { it.course.name == "Databases" } }
                 .single { it.course.name == "Databases" }
         }
-        assertEquals(10L, saved.balance.conducted)
-        assertEquals(8L, saved.balance.present)
-        assertEquals(1L, saved.balance.dutyLeave)
+        assertEquals(0L, saved.balance.conducted)
+        assertEquals(today.minusDays(7), saved.balance.loggingStartDate)
         val timetableAction = hasText("Timetable") and hasClickAction() and !hasTestTag("open_timetable")
         ui.waitUntil(10_000) { ui.onAllNodes(timetableAction).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(timetableAction).performClick()
@@ -302,11 +291,11 @@ class RedesignDeviceTest {
         val lastWeekday = generateSequence(today.minusDays(1)) { it.minusDays(1) }
             .first { it.dayOfWeek.value <= DayOfWeek.FRIDAY.value }
         val semester = repo.createSemester(SemesterSetup("Semester 5", lastWeekday.minusWeeks(1),
-            ZoneId.systemDefault().id, listOf(
-                lab.copy(balance = OpeningBalance(lab.courseId, lastWeekday, 3, 3)),
-                theory.copy(balance = OpeningBalance(theory.courseId, lastWeekday, 4, 3)),
-            ), WeekTemplate(mapOf(lastWeekday.dayOfWeek to
+            ZoneId.systemDefault().id, listOf(lab, theory), WeekTemplate(mapOf(lastWeekday.dayOfWeek to
                 mapOf(1 to theory.courseId, 3 to lab.courseId, 4 to lab.courseId, 5 to lab.courseId)))))
+        val dao = app.container.database.setupDao()
+        dao.updateBalance(lab.courseId.toString(), lastWeekday.toEpochDay(), 3, 3, 0)
+        dao.updateBalance(theory.courseId.toString(), lastWeekday.toEpochDay(), 4, 3, 0)
         repo.updatePreferences("DARK", false, false, 1140)
         repo.ensureMaterialized(semester)
         waitFor("tab_courses")

@@ -92,14 +92,6 @@ class SetupViewModelTest {
         assertNotNull(model.state.value.error)
     }
 
-    @Test fun impossibleOpeningCountsAreRejected() = runTest(dispatcher) {
-        val model = validModel()
-        model.addCourse(draft().copy(conducted = "10", present = "12", loggingDate = "2025-01-07"))
-        model.next()
-        model.next()
-        assertNotNull(model.state.value.error)
-    }
-
     @Test fun removingACourseDropsItsTimetableSlots() = runTest(dispatcher) {
         val model = validModel()
         val course = draft()
@@ -112,26 +104,7 @@ class SetupViewModelTest {
         assertEquals(course.id, model.state.value.timetable[JDayOfWeek.MONDAY to 1])
     }
 
-    @Test fun midsemesterChoicePrefillsCollegeTodayAndLetsUsersMarkPastDays() = runTest(dispatcher) {
-        val model = validModel()
-        val today = LocalDate.of(2025, 1, 8)
-        model.setStartDate(today.minusDays(3))
-        assertFalse(model.state.value.asksAboutPastAttendance(today))
-        model.setStartDate(today.minusDays(4))
-        val course = draft()
-        assertTrue(model.state.value.asksAboutPastAttendance(today))
-        assertEquals(today.toString(), model.state.value.courseForSetup(course, today).loggingDate)
-
-        model.setEnterAttendanceSoFar(false)
-        val previouslyEntered = course.copy(loggingDate = today.toString(), conducted = "3", present = "2")
-        val manual = model.state.value.courseForSetup(previouslyEntered, today)
-        assertEquals("", manual.loggingDate)
-        assertFalse(manual.hasBalance)
-        model.setEnterAttendanceSoFar(true)
-        assertEquals(previouslyEntered, model.state.value.courseForSetup(previouslyEntered, today))
-    }
-
-    @Test fun attendanceSoFarStartsDatedTrackingTodayEvenWithZeroCounts() = runTest(dispatcher) {
+    @Test fun pastSemesterStartsDatedTrackingOnItsFirstDay() = runTest(dispatcher) {
         val model = validModel()
         val today = LocalDate.of(2025, 1, 8)
         model.setStartDate(today.minusWeeks(1))
@@ -143,8 +116,8 @@ class SetupViewModelTest {
 
         val semesterId = repository.observeAppState().first().activeSemesterId!!
         repository.ensureMaterialized(semesterId)
-        assertEquals(today, repository.observeCourseStats(semesterId, today).first().single().balance.loggingStartDate)
-        assertTrue(repository.observeIncompleteDates(semesterId, today).first().isEmpty())
+        assertEquals(today.minusWeeks(1), repository.observeCourseStats(semesterId, today).first().single().balance.loggingStartDate)
+        assertEquals(listOf(today.minusDays(2)), repository.observeIncompleteDates(semesterId, today).first())
     }
 
     @Test fun emptyTimetableRequiresAnExplicitSkip() = runTest(dispatcher) {
@@ -244,7 +217,7 @@ class SetupViewModelTest {
     @Test fun savePersistsTheWholeSemester() = runTest(dispatcher) {
         val model = validModel()
         val course = draft()
-        model.addCourse(course.copy(conducted = "20", present = "19", loggingDate = "2025-01-07"))
+        model.addCourse(course)
         model.assign(JDayOfWeek.MONDAY, 1, course.id)
         while (model.state.value.step < 3) model.next()
         model.save()
@@ -254,7 +227,7 @@ class SetupViewModelTest {
         val stats = repository.observeCourseStats(
             java.util.UUID.fromString(state.activeSemester!!.entity.id),
             LocalDate.of(2025, 1, 8)).first()
-        assertEquals(20L, stats.single().summary.conducted)
-        assertEquals(19L, stats.single().summary.credited)
+        assertEquals(0L, stats.single().summary.conducted)
+        assertEquals(0L, stats.single().summary.credited)
     }
 }

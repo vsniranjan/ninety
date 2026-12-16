@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
@@ -29,23 +28,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -56,7 +53,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.CourseInput
@@ -64,22 +60,16 @@ import com.niranjan.ninety.data.CourseSetup
 import com.niranjan.ninety.data.CourseStats
 import com.niranjan.ninety.domain.AttendanceSummary
 import com.niranjan.ninety.domain.CourseType
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.ui.designsystem.ActionIcon
 import com.niranjan.ninety.ui.designsystem.ActionRow
-import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.ChoiceRow
 import com.niranjan.ninety.ui.designsystem.ConfirmDialog
 import com.niranjan.ninety.ui.designsystem.EmptyState
-import com.niranjan.ninety.ui.designsystem.NinetyAlertDialog
-import com.niranjan.ninety.ui.designsystem.NinetyDatePicker
 import com.niranjan.ninety.ui.designsystem.NinetyDimensions
 import com.niranjan.ninety.ui.designsystem.NinetyTextField
 import com.niranjan.ninety.ui.designsystem.SectionLabel
 import com.niranjan.ninety.ui.displayMessage
-import com.niranjan.ninety.ui.medium
 import com.niranjan.ninety.ui.ninetyViewModel
-import com.niranjan.ninety.ui.openingCountError
 import com.niranjan.ninety.ui.percentOf
 import com.niranjan.ninety.ui.setup.CourseDraft
 import com.niranjan.ninety.ui.setup.CourseDraftDialog
@@ -88,7 +78,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Composable
-fun CoursesScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, snackbar: SnackbarHostState,
+fun CoursesScreen(semesterId: UUID, today: LocalDate, snackbar: SnackbarHostState,
     onEditTimetable: () -> Unit, onOpenCourse: (String) -> Unit) {
     val model = ninetyViewModel<CoursesViewModel>(key = "courses-$semesterId-$today") {
         CoursesViewModel(it.repository, semesterId, today)
@@ -172,17 +162,14 @@ fun CoursesScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, 
     }
     if (showAttendanceRules) AttendanceRulesSheet { showAttendanceRules = false }
     if (adding) {
-        val draft = remember { CourseDraft(loggingDate = today.toString()) }
+        val draft = remember { CourseDraft() }
         val names = list.orEmpty().map { CourseDraft(id = UUID.fromString(it.course.id), name = it.course.name) }
-        CourseDraftDialog(draft, names, semesterStart, today,
+        CourseDraftDialog(draft, names,
             onSave = { input ->
-                val balance = if (input.hasBalance) OpeningBalance(input.id, LocalDate.parse(input.loggingDate),
-                    input.conducted.toLong(), input.present.toLong(), input.dutyLeave.toLong())
-                    else null
-                model.addCourse(CourseSetup(input.id, CourseInput(input.name, input.type), balance))
+                model.addCourse(CourseSetup(input.id, CourseInput(input.name, input.type)))
             },
             onDismiss = { if (!saving) adding = false },
-            balanceLabel = R.string.attendance_so_far, nameTag = "course_name", saveTag = "course_save", saving = saving)
+            nameTag = "course_name", saveTag = "course_save", saving = saving)
     }
 }
 
@@ -237,10 +224,6 @@ fun CourseDetailScreen(semesterId: UUID, courseId: String, today: LocalDate, sna
                 }
             }
             item {
-                ActionRow(R.drawable.ic_history, stringResource(R.string.attendance_before_tracking_action),
-                    { dialog = CourseDialog.Balance }, modifier = Modifier.testTag("course_balance"), showChevron = true)
-            }
-            item {
                 if (item.course.retired) {
                     ActionRow(R.drawable.ic_add, stringResource(R.string.resume_tracking),
                         { model.resumeCourse(UUID.fromString(courseId)) },
@@ -274,8 +257,6 @@ fun CourseDetailScreen(semesterId: UUID, courseId: String, today: LocalDate, sna
     when (dialog) {
         CourseDialog.Edit -> CourseFormDialog(item, onDismiss = { dialog = null },
             onSave = { input -> model.updateCourse(UUID.fromString(courseId), input); dialog = null })
-        CourseDialog.Balance -> BalanceDialog(item, onDismiss = { dialog = null },
-            onSave = { model.correctBalance(it); dialog = null })
         CourseDialog.StopTracking -> ConfirmDialog(stringResource(R.string.stop_tracking_question, item.course.name),
             stringResource(R.string.stop_tracking_body), stringResource(R.string.stop_tracking_course), destructive = true,
             onConfirm = { model.retireCourse(UUID.fromString(courseId)); dialog = null },
@@ -284,7 +265,7 @@ fun CourseDetailScreen(semesterId: UUID, courseId: String, today: LocalDate, sna
     }
 }
 
-private enum class CourseDialog { Edit, Balance, StopTracking }
+private enum class CourseDialog { Edit, StopTracking }
 
 @Composable
 private fun CourseMessages(model: CoursesViewModel, snackbar: SnackbarHostState) {
@@ -422,63 +403,6 @@ private fun CourseFormDialog(existing: CourseStats, onDismiss: () -> Unit,
                 Text(stringResource(R.string.cancel))
             }
         }
-    }
-}
-
-@Composable
-private fun BalanceDialog(item: CourseStats, onDismiss: () -> Unit, onSave: (OpeningBalance) -> Unit) {
-    val b = item.balance
-    var logging by remember { mutableStateOf(b.loggingStartDate) }
-    var conducted by remember { mutableStateOf(b.conducted.toString()) }
-    var present by remember { mutableStateOf(b.present.toString()) }
-    var dutyLeave by remember { mutableStateOf(b.dutyLeave.toString()) }
-    var pickDate by remember { mutableStateOf(false) }
-    val c = conducted.toLongOrNull()
-    val p = present.toLongOrNull()
-    val dl = dutyLeave.toLongOrNull()
-    val error = openingCountError(c, p, dl)
-    com.niranjan.ninety.ui.designsystem.BackPageDialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(LocalPalette.current.bg).safeDrawingPadding()
-            .verticalScroll(rememberScrollState()).padding(SpaceTokens.screenX),
-            verticalArrangement = Arrangement.spacedBy(Metrics.gap16)) {
-            LabelText(stringResource(R.string.attendance_before_tracking_action), style = TypeTokens.rowTitle)
-            GhostButton(onClick = { pickDate = true }) {
-                Text(stringResource(R.string.tracking_starts_on, logging.medium()))
-            }
-            listOf(R.string.classes_held to conducted, R.string.attended_in_person to present,
-                R.string.duty_leave to dutyLeave
-            ).forEachIndexed { index, (label, value) ->
-                NinetyTextField(value = value, singleLine = true,
-                    onValueChange = { v ->
-                        when (index) {
-                            0 -> conducted = v
-                            1 -> present = v
-                            else -> dutyLeave = v
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    label = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth())
-            }
-            if (error != null) {
-                Text(stringResource(error), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
-            } else if (c != null && p != null && dl != null) {
-                Text(stringResource(R.string.absence_count, c - p - dl), style = MaterialTheme.typography.bodySmall)
-            }
-            PrimaryAction(stringResource(R.string.save), {
-                if (c != null && p != null && dl != null && error == null) {
-                    onSave(OpeningBalance(UUID.fromString(item.course.id), logging, c, p, dl))
-                }
-            }, Modifier.fillMaxWidth(), enabled = error == null)
-            GhostButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    }
-    if (pickDate) {
-        NinetyDatePicker(logging, onPicked = { logging = it; pickDate = false },
-            onDismiss = { pickDate = false })
     }
 }
 

@@ -27,9 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -57,13 +54,13 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -75,7 +72,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
@@ -88,7 +84,6 @@ import com.niranjan.ninety.ui.designsystem.LabelText
 import com.niranjan.ninety.ui.designsystem.ChoiceRow
 import com.niranjan.ninety.ui.designsystem.ConfirmDialog
 import com.niranjan.ninety.ui.designsystem.NinetyAlertDialog
-import com.niranjan.ninety.ui.designsystem.NinetyCard
 import com.niranjan.ninety.ui.designsystem.NinetyDatePicker
 import com.niranjan.ninety.ui.designsystem.NinetySnackbarHost
 import com.niranjan.ninety.ui.designsystem.NinetyTextField
@@ -97,7 +92,6 @@ import com.niranjan.ninety.ui.designsystem.WeeklySchedule
 import com.niranjan.ninety.ui.medium
 import com.niranjan.ninety.ui.short
 import androidx.compose.ui.semantics.contentDescription
-import com.niranjan.ninety.ui.openingCountError
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
@@ -215,13 +209,13 @@ fun SetupScreen(model: SetupViewModel, currentSemester: SemesterInfo? = null, se
                     when (step) {
                         0 -> {
                             SemesterStep(state, today, { focus.clearFocus(); pickStart = true },
-                                model::setSemesterName, model::setEnterAttendanceSoFar)
+                                model::setSemesterName)
                             if (onCancel == null && currentSemester == null) {
                                 Spacer(Modifier.height(Metrics.gap24))
                                 com.niranjan.ninety.ui.settings.SetupRestore(snackbar)
                             }
                         }
-                        1 -> CoursesStep(state, today, courseName, courseType, duplicate,
+                        1 -> CoursesStep(state, courseName, courseType, duplicate,
                             onName = { courseName = it }, onType = { courseType = it }, onAdd = ::addCourse,
                             onEdit = { editingCourse = it }, onRemove = { id ->
                                 model.removeCourse(id)?.let { removed ->
@@ -267,10 +261,7 @@ fun SetupScreen(model: SetupViewModel, currentSemester: SemesterInfo? = null, se
     }
 
     editingCourse?.let { draft ->
-        CourseDraftDialog(if (state.offersAttendanceSoFar(today)) state.courseForSetup(draft, today) else draft,
-            state.courses, state.startDate, today,
-            allowBalance = state.offersAttendanceSoFar(today),
-            expandBalance = state.prefillsAttendanceSoFar(today),
+        CourseDraftDialog(draft, state.courses,
             onSave = { model.updateCourse(it); editingCourse = null },
             onDismiss = { editingCourse = null })
     }
@@ -357,7 +348,7 @@ private fun SetupCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun SemesterStep(state: SetupState, today: LocalDate, onPickDate: () -> Unit,
-    onName: (String) -> Unit, onPastAttendance: (Boolean) -> Unit) {
+    onName: (String) -> Unit) {
     val focus = LocalFocusManager.current
     val date = state.startDate ?: today
     val colors = LocalPalette.current
@@ -378,28 +369,10 @@ private fun SemesterStep(state: SetupState, today: LocalDate, onPickDate: () -> 
             Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18), colors.mute)
         }
     }
-    if (state.asksAboutPastAttendance(today)) {
-        Spacer(Modifier.height(Metrics.gap16))
-        SetupCard {
-            SectionLabel(stringResource(R.string.setup_midsemester_question))
-            Column(Modifier.selectableGroup()) {
-                listOf(true to R.string.setup_enter_attendance, false to R.string.setup_mark_past_days).forEach { (enter, label) ->
-                    val selected = state.enterAttendanceSoFar == enter
-                    Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target)
-                        .selectable(selected, role = Role.RadioButton, onClick = feedbackAction(Haptic.Segment) { onPastAttendance(enter) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
-                        SoftBadge(checked = selected)
-                        Text(stringResource(label), style = TypeTokens.bodyStrong, color = if (selected) colors.accent else colors.ink)
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
-private fun CoursesStep(state: SetupState, today: LocalDate, name: String, type: CourseType, duplicate: Boolean,
+private fun CoursesStep(state: SetupState, name: String, type: CourseType, duplicate: Boolean,
     onName: (String) -> Unit, onType: (CourseType) -> Unit, onAdd: () -> Unit,
     onEdit: (CourseDraft) -> Unit, onRemove: (UUID) -> Unit) {
     val colors = LocalPalette.current
@@ -417,9 +390,6 @@ private fun CoursesStep(state: SetupState, today: LocalDate, name: String, type:
             if (duplicate) Text(stringResource(R.string.course_name_duplicate), style = TypeTokens.caption, color = colors.danger)
             Segments(CourseType.entries.map(::typeLabel), type.ordinal) { onType(CourseType.entries[it]) }
         }
-        if (state.prefillsAttendanceSoFar(today) && state.courses.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.setup_add_totals))
-        }
         state.courses.forEach { course ->
             val edit = stringResource(R.string.setup_edit_course, course.name)
             Row(Modifier.fillMaxWidth().softClick(Depth.R2, NinetyDimensions.panel, actionLabel = edit,
@@ -428,9 +398,7 @@ private fun CoursesStep(state: SetupState, today: LocalDate, name: String, type:
                 horizontalArrangement = Arrangement.spacedBy(Metrics.gap12), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(course.name, style = TypeTokens.itemTitle)
-                    val details = if (state.offersAttendanceSoFar(today) && course.hasBalance)
-                        "${typeLabel(course.type)} · ${course.present} / ${course.conducted}" else typeLabel(course.type)
-                    Text(details, style = TypeTokens.caption, color = LocalPalette.current.mute)
+                    Text(typeLabel(course.type), style = TypeTokens.caption, color = LocalPalette.current.mute)
                 }
                 Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(Metrics.gap18), LocalPalette.current.mute)
                 ActionIcon(R.drawable.ic_remove, stringResource(R.string.setup_remove_course, course.name),
@@ -464,30 +432,18 @@ private fun ReviewStep(state: SetupState, onEdit: (Int) -> Unit) {
 }
 
 @Composable
-internal fun CourseDraftDialog(existing: CourseDraft, courses: List<CourseDraft>, semesterStart: LocalDate?, today: LocalDate,
+internal fun CourseDraftDialog(existing: CourseDraft, courses: List<CourseDraft>,
     onSave: (CourseDraft) -> Unit, onDismiss: () -> Unit,
-    balanceLabel: Int = R.string.before_tracking, nameTag: String = "draft_name",
-    saveTag: String = "draft_save", saving: Boolean = false,
-    allowBalance: Boolean = true, expandBalance: Boolean = false) {
+    nameTag: String = "draft_name",
+    saveTag: String = "draft_save", saving: Boolean = false) {
     val focus = LocalFocusManager.current
     var draft by remember { mutableStateOf(existing) }
-    var pickLogging by remember { mutableStateOf(false) }
-    var showBalance by remember { mutableStateOf(allowBalance && (expandBalance || existing.hasBalance)) }
     val nameError = when {
         draft.name.isBlank() -> R.string.course_name_required
         courses.any { it.id != draft.id && it.name.trim().lowercase(Locale.ROOT) ==
             draft.name.trim().lowercase(Locale.ROOT) } -> R.string.course_name_duplicate
         else -> null
     }
-    val logging = draft.loggingDate.toLocalDateOrNull()
-    val countError = if (showBalance) openingCountError(draft.conducted.toLongOrNull(),
-        draft.present.toLongOrNull(), draft.dutyLeave.toLongOrNull()) else null
-    val dateError = if (showBalance && (expandBalance || draft.hasBalance)) when {
-        logging == null -> R.string.choose_tracking_date
-        semesterStart != null && (logging < semesterStart || (draft.hasBalance && logging == semesterStart)) -> R.string.tracking_date_after_start
-        logging > today -> R.string.tracking_date_by_today
-        else -> null
-    } else null
     NinetyAlertDialog(onDismissRequest = onDismiss,
         title = { LabelText(stringResource(if (existing.name.isBlank()) R.string.add_course else R.string.edit_course)) },
         text = {
@@ -504,65 +460,14 @@ internal fun CourseDraftDialog(existing: CourseDraft, courses: List<CourseDraft>
                     modifier = Modifier.fillMaxWidth().testTag(nameTag))
                 ChoiceRow(CourseType.entries.map { it.name to typeLabel(it) }, draft.type.name,
                     onSelect = { draft = draft.copy(type = CourseType.valueOf(it)) })
-                if (expandBalance) {
-                    Text(stringResource(R.string.attendance_so_far), style = MaterialTheme.typography.titleSmall)
-                } else if (allowBalance) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target)
-                        .toggleable(value = showBalance, role = Role.Checkbox, onValueChange = toggleFeedback { showBalance = it }),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        SoftBadge(checked = showBalance)
-                        Spacer(Modifier.width(Metrics.gap12))
-                        Text(stringResource(balanceLabel),
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                if (showBalance) {
-                    GhostButton(onClick = { pickLogging = true }, modifier = Modifier.heightIn(min = Metrics.target)) {
-                        Text(stringResource(R.string.tracking_starts_on,
-                            logging?.medium() ?: stringResource(R.string.choose_date)))
-                    }
-                    dateError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                    val fields = listOf(
-                        Triple(R.string.classes_held, draft.conducted, { value: String -> draft = draft.copy(conducted = value) }),
-                        Triple(R.string.attended_in_person, draft.present, { value: String -> draft = draft.copy(present = value) }),
-                        Triple(R.string.duty_leave, draft.dutyLeave, { value: String -> draft = draft.copy(dutyLeave = value) }),
-                    )
-                    fields.forEach { (label, value, onChange) ->
-                        NinetyTextField(value = value, onValueChange = onChange,
-                            label = { Text(stringResource(label)) }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            isError = value.toLongOrNull()?.let { it < 0 } ?: true,
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                    if (countError != null) {
-                        Text(stringResource(countError), color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        val absent = draft.conducted.toLong() - draft.present.toLong() -
-                            draft.dutyLeave.toLong()
-                        Text(stringResource(R.string.absence_count, absent), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
             }
         },
         confirmButton = {
-            GhostButton(onClick = {
-                if (!allowBalance) onSave(existing.copy(name = draft.name, type = draft.type))
-                else onSave(if (showBalance) draft else draft.copy(conducted = "0",
-                    present = "0", dutyLeave = "0"))
-            }, enabled = !saving && nameError == null && countError == null && dateError == null,
+            GhostButton(onClick = { onSave(draft) }, enabled = !saving && nameError == null,
                 modifier = Modifier.heightIn(min = Metrics.target).testTag(saveTag)) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { GhostButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
-    if (pickLogging) {
-        NinetyDatePicker(logging ?: semesterStart ?: today,
-            onPicked = { draft = draft.copy(loggingDate = it.toString()); pickLogging = false },
-            onDismiss = { pickLogging = false }, minDate = semesterStart, maxDate = today)
-    }
 }
-
-private fun String.toLocalDateOrNull(): LocalDate? =
-    runCatching { LocalDate.parse(this) }.getOrNull()
 
 private fun typeLabel(type: CourseType): String = when (type) {
     CourseType.LAB -> "Lab"; CourseType.OTHER -> "Other"; else -> "Theory"

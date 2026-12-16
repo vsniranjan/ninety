@@ -39,11 +39,11 @@ class TimetableViewModel(private val repository: NinetyRepository, private val s
     fun hasChanges(): Boolean = draft.value != null &&
         (draft.value != originalTemplate || effectiveFrom.value != originalEffectiveDate)
 
-    fun startEditing(base: WeekTemplate?, today: LocalDate) {
+    fun startEditing(base: WeekTemplate?, start: LocalDate) {
         originalTemplate = base ?: WeekTemplate()
-        originalEffectiveDate = today
+        originalEffectiveDate = start
         draft.value = originalTemplate
-        effectiveFrom.value = today
+        effectiveFrom.value = start
     }
 
     fun edit(day: DayOfWeek, slot: Int, courseId: UUID?) {
@@ -55,7 +55,7 @@ class TimetableViewModel(private val repository: NinetyRepository, private val s
     fun cancelEditing() { draft.value = null }
 
     fun save(today: LocalDate, onSaved: (List<ConflictInfo>) -> Unit) =
-        saveDraft(previewFirst = effectiveFrom.value == today, onSaved)
+        saveDraft(previewFirst = effectiveFrom.value <= today, onSaved)
 
     fun confirmSave(onSaved: (List<ConflictInfo>) -> Unit) {
         if (_preview.value != null) saveDraft(previewFirst = false, onSaved)

@@ -10,7 +10,6 @@ import com.niranjan.ninety.data.RoomNinetyRepository
 import com.niranjan.ninety.data.SemesterSetup
 import com.niranjan.ninety.domain.AttendanceOutcome
 import com.niranjan.ninety.domain.CourseType
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.domain.WeekTemplate
 import java.time.Clock
 import java.time.DayOfWeek
@@ -61,10 +60,8 @@ class RepositoryDeviceTest {
     private suspend fun seed() {
         semesterId = repository.createSemester(SemesterSetup("Device fixture", monday, zone.id,
             listOf(
-                CourseSetup(theoryId, CourseInput("Operating Systems", CourseType.THEORY),
-                    OpeningBalance(theoryId, monday)),
-                CourseSetup(labId, CourseInput("Networks Lab", CourseType.LAB),
-                    OpeningBalance(labId, monday)),
+                CourseSetup(theoryId, CourseInput("Operating Systems", CourseType.THEORY)),
+                CourseSetup(labId, CourseInput("Networks Lab", CourseType.LAB)),
             ),
             WeekTemplate(mapOf(DayOfWeek.MONDAY to
                 mapOf(1 to theoryId, 3 to labId, 4 to labId, 5 to labId)))))

@@ -39,11 +39,27 @@ class DayViewModel(private val repository: NinetyRepository, private val semeste
 
     fun setDate(value: LocalDate) { date.value = value }
 
-    fun record(sessionId: UUID, outcome: AttendanceOutcome?) = act {
+    // A quick mark should never toggle the enabled state of every card. Guard
+    // overlapping taps on the same periods while allowing other cards to respond.
+    private val pendingMarks = mutableSetOf<UUID>()
+
+    private fun mark(ids: Collection<UUID>, write: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (busy.value || ids.any { it in pendingMarks }) return@launch
+            pendingMarks.addAll(ids)
+            try {
+                messages.guard(write)
+            } finally {
+                pendingMarks.removeAll(ids.toSet())
+            }
+        }
+    }
+
+    fun record(sessionId: UUID, outcome: AttendanceOutcome?) = mark(listOf(sessionId)) {
         repository.recordPeriod(sessionId, outcome)
     }
 
-    fun recordUnrecorded(sessionIds: List<UUID>, outcome: AttendanceOutcome) = act {
+    fun recordUnrecorded(sessionIds: List<UUID>, outcome: AttendanceOutcome) = mark(sessionIds) {
         repository.recordUnrecorded(sessionIds, outcome)
     }
 

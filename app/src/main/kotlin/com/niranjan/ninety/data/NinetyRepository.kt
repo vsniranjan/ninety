@@ -16,11 +16,9 @@ import kotlinx.coroutines.flow.Flow
 
 data class CourseInput(val name: String, val type: CourseType, val colorArgb: Long? = null)
 
-/** One course plus its optional mid-semester opening balance during setup or later edits. */
 data class CourseSetup(
     val courseId: UUID = UUID.randomUUID(),
     val input: CourseInput,
-    val balance: OpeningBalance? = null,
 )
 
 data class SemesterSetup(
@@ -178,7 +176,6 @@ interface NinetyRepository {
     suspend fun updateCourse(courseId: UUID, input: CourseInput)
     suspend fun retireCourse(courseId: UUID)
     suspend fun resumeCourse(courseId: UUID)
-    suspend fun correctOpeningBalance(balance: OpeningBalance)
     suspend fun updatePreferences(theme: String, haptics: Boolean, reminderEnabled: Boolean, reminderMinute: Int)
 
     suspend fun saveTemplate(semesterId: UUID, template: WeekTemplate, effectiveFrom: LocalDate): List<ConflictInfo>

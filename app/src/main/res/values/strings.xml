@@ -21,8 +21,6 @@
     <string name="course_unavailable">Course unavailable</string>
     <string name="open_course">Open %1$s</string>
     <string name="course_credit_total">%1$d of %2$d</string>
-    <string name="attendance_before_tracking_action">Attendance before tracking</string>
-    <string name="attendance_so_far">Attendance so far</string>
     <string name="course_added_timetable">Added. Put it on the timetable?</string>
     <string name="duty_leave">Duty leave</string>
     <string name="settings">Settings</string>
@@ -55,8 +53,6 @@
     <string name="day_timetable_edited">Edited timetable</string>
     <string name="mark_future_day">Attendance opens on this date.</string>
     <string name="no_weekend_classes">No classes scheduled</string>
-    <string name="all_marked" tools:ignore="PluralsCandidate">All %1$d marked · %2$d present · %3$d absent</string>
-    <string name="day_duty_leave_total">%1$s · %2$d on duty leave</string>
     <string name="mark_progress" tools:ignore="PluralsCandidate">%1$d of %2$d marked</string>
     <string name="timetable_applied">Timetable applied</string>
     <string name="keep_marked_holiday">Classes won\'t count toward attendance. Existing marks are kept.</string>
@@ -84,7 +80,6 @@
         <item quantity="one">%1$d you had already marked was left as it was.</item>
         <item quantity="other">%1$d you had already marked were left as they were.</item>
     </plurals>
-    <string name="before_tracking">Attendance before you started tracking</string>
     <string name="view_periods">View periods</string>
     <string name="hide_periods">Hide periods</string>
     <string name="attendance_minimum">90% minimum</string>
@@ -113,7 +108,6 @@
     <string name="stop_tracking_question">Stop tracking %1$s?</string>
     <string name="stop_tracking_body">Leaves the timetable tomorrow. Past marks stay. You can resume tracking.</string>
     <string name="counted_as_attended">Counted as attended: %1$d of %2$d</string>
-    <string name="attended_in_person">Attended in person</string>
     <plurals name="day_count">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
@@ -149,18 +143,8 @@
         <item quantity="one">%1$d period you already marked was left as it was.</item>
         <item quantity="other">%1$d periods you already marked were left as they were.</item>
     </plurals>
-    <string name="tracking_starts_on">Tracking starts on: %1$s</string>
-    <string name="classes_held">Classes held</string>
-    <string name="choose_date">Choose a date</string>
-    <string name="choose_tracking_date">Choose the date tracking starts.</string>
-    <string name="tracking_date_after_start">Choose a tracking start date after the semester start.</string>
-    <string name="tracking_date_by_today">Choose today or an earlier date for attendance before you started tracking.</string>
     <string name="course_name_required">Enter a course name.</string>
     <string name="course_name_duplicate">A course with this name already exists.</string>
-    <string name="counts_nonnegative">Enter zero or a positive whole number in each field.</string>
-    <string name="counts_too_large">The number of classes held is too large.</string>
-    <string name="counts_exceed_held">Attended periods and duty leave together cannot exceed classes held.</string>
-    <string name="absence_count">Absent: %1$d</string>
     <string name="setup_steps">Step %1$d of %2$d</string>
     <plurals name="period_progress">
         <item quantity="one">%1$d of %2$d period marked</item>
@@ -169,7 +153,6 @@
     <string name="course_name">Course name</string>
     <string name="add_course">Add a course</string>
     <string name="edit_course">Edit course</string>
-    <string name="balance_date_locked">The date tracking starts is locked once attendance is marked.</string>
     <plurals name="course_count">
         <item quantity="one">%1$d course</item>
         <item quantity="other">%1$d courses</item>
@@ -227,7 +210,6 @@
     <string name="class_restored">Class restored</string>
     <string name="day_timetable_updated">Day timetable updated</string>
     <string name="updated_before_tracking">Updated attendance from before you started tracking</string>
-    <string name="tracking_date_not_before_start">Tracking starts on or after the semester start.</string>
     <string name="only_finish_current">Finish the current semester first.</string>
     <string name="stopped_course_timetable">Courses you stopped tracking cannot stay on the timetable.</string>
     <string name="calendar_marked">Marked</string>
@@ -244,7 +226,6 @@
     <string name="reminder_channel_description">Daily reminders for unmarked attendance.</string>
     <string name="record_today_reminder">Mark today\'s attendance</string>
     <string name="select_all_periods">Select all periods</string>
-    <string name="no_attendance_to_mark">No attendance to mark</string>
     <string name="hide_schedule">Hide schedule</string>
     <string name="view_schedule">View schedule</string>
     <string name="day_actions">Day actions</string>
@@ -280,9 +261,6 @@
     <string name="choose_course_for_period">Choose course for period %1$d</string>
     <string name="numbered_period">Period %1$d</string>
     <string name="extra_class">Extra class</string>
-    <string name="setup_midsemester_question">Past attendance</string>
-    <string name="setup_enter_attendance">Enter totals for each course</string>
-    <string name="setup_mark_past_days">Mark individual days</string>
     <string name="skip_timetable">Skip for now</string>
     <string name="reopen_requires_no_current">Finish the current semester before reopening this one.</string>
     <string name="keep_semester_paused">Keep paused</string>
@@ -306,7 +284,6 @@
     </plurals>
     <string name="last_backup">Last backup: %1$s</string>
     <string name="backup_reminder_hint">Backup due</string>
-    <string name="before_tracking_unavailable">Attendance before you started tracking is unavailable for this course.</string>
     <string name="setup_back">Back</string>
     <string name="setup_continue">Continue</string>
     <string name="setup_saving">Saving…</string>
@@ -326,7 +303,6 @@
     </plurals>
     <string name="setup_semester_hint">e.g. Semester 4</string>
     <string name="setup_course_hint">e.g. Graph Theory</string>
-    <string name="setup_add_totals">Tap a course to enter past attendance</string>
     <string name="about_version">Ninety %1$s</string>
     <string name="about_creator">Made by</string>
     <string name="about_source">Source code on GitHub</string>

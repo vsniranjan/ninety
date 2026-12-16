@@ -72,18 +72,20 @@ class RoomNinetyRepositoryTest {
     @After
     fun tearDown() = db.close()
 
+    private suspend fun seedLegacyBalance(balance: OpeningBalance) {
+        check(db.setupDao().updateBalance(balance.courseId.toString(), balance.loggingStartDate.toEpochDay(),
+            balance.conducted, balance.present, balance.dutyLeave) == 1)
+    }
+
     private suspend fun seedSemester(
         template: WeekTemplate = defaultTemplate(),
         start: LocalDate = monday,
     ) {
         semesterId = repository.createSemester(SemesterSetup("Spring", start, zone.id,
             listOf(
-                CourseSetup(mathId, CourseInput("Mathematics", CourseType.THEORY),
-                    OpeningBalance(mathId, monday)),
-                CourseSetup(physId, CourseInput("Physics", CourseType.THEORY),
-                    OpeningBalance(physId, monday)),
-                CourseSetup(labId, CourseInput("Physics Lab", CourseType.LAB),
-                    OpeningBalance(labId, monday)),
+                CourseSetup(mathId, CourseInput("Mathematics", CourseType.THEORY)),
+                CourseSetup(physId, CourseInput("Physics", CourseType.THEORY)),
+                CourseSetup(labId, CourseInput("Physics Lab", CourseType.LAB)),
             ), template))
         repository.ensureMaterialized(semesterId)
     }
@@ -123,6 +125,36 @@ class RoomNinetyRepositoryTest {
     private suspend fun undoLatest(): UndoResult {
         val action = repository.observeUndoable().first() ?: error("nothing to undo")
         return repository.undo(action.batchId)
+    }
+
+    @Test fun `first timetable after skipping setup fills both prior days and supports manual marks`() = runTest {
+        seedSemester(template = WeekTemplate())
+        val template = defaultTemplate().with(DayOfWeek.TUESDAY, 1, mathId)
+        repository.saveTemplate(semesterId, template, today)
+        val tuesday = monday.plusDays(1)
+        assertEquals(listOf(monday, tuesday), repository.observeIncompleteDates(semesterId, today).first())
+        assertTrue(dayView(monday).writable)
+        repository.recordPeriod(sessionsOf(monday).single { it.courseId == mathId }.id, AttendanceOutcome.ABSENT)
+        assertEquals(1, repository.markAllPresent(semesterId, monday))
+        assertEquals(1, repository.markAllPresent(semesterId, tuesday))
+        repository.ensureMaterialized(semesterId)
+        assertEquals(2L, stats(mathId).summary.conducted)
+        assertEquals(1L, stats(mathId).summary.credited)
+        assertTrue(repository.observeIncompleteDates(semesterId, today).first().isEmpty())
+        assertTrue(sessionsOf(monday.minusDays(1)).isEmpty())
+        assertEquals(0, dayView(today).recorded)
+    }
+
+    @Test fun `existing late timetable and zero totals allow backfill even after materialization`() = runTest {
+        seedSemester(start = today)
+        val id = semesterId.toString()
+        db.setupDao().updateSemester(id, "Spring", monday.toEpochDay(), zone.id)
+        repository.markAllPresent(semesterId, today)
+        repeat(2) { repository.ensureMaterialized(semesterId) }
+        assertEquals(listOf(monday), repository.observeIncompleteDates(semesterId, today).first())
+        assertEquals(2, repository.markAllPresent(semesterId, monday))
+        assertEquals(2L, stats(mathId).summary.credited)
+        assertEquals(5, dayView(today).recorded)
     }
 
     // ---------------------------------------------------------------- basics
@@ -601,7 +633,7 @@ class RoomNinetyRepositoryTest {
     @Test
     fun `opening balance covers history without double counting dated rows`() = runTest {
         seedSemester()
-        repository.correctOpeningBalance(OpeningBalance(mathId, monday.plusDays(1), conducted = 10, present = 9))
+        seedLegacyBalance(OpeningBalance(mathId, monday.plusDays(1), conducted = 10, present = 9))
         stats(mathId).let {
             // Monday's session precedes the logging start: excluded, not counted twice
             assertEquals(10, it.summary.conducted)
@@ -624,7 +656,7 @@ class RoomNinetyRepositoryTest {
     @Test
     fun `backup round-trips every table atomically`() = runTest {
         seedSemester()
-        repository.correctOpeningBalance(OpeningBalance(mathId, monday.plusDays(1), 10, 8, dutyLeave = 1))
+        seedLegacyBalance(OpeningBalance(mathId, monday.plusDays(1), 10, 8, dutyLeave = 1))
         repository.markAllPresent(semesterId, today)
         val phys = sessionsOf(today).single { it.courseId == physId }
         repository.markDutyLeave(semesterId, listOf(phys.id), replace = true)
@@ -802,7 +834,7 @@ class RoomNinetyRepositoryTest {
 
     @Test fun `resuming a course enables timetable assignment and preserves its balance and marks`() = runTest {
         seedSemester()
-        repository.correctOpeningBalance(OpeningBalance(mathId, today, conducted = 10, present = 9))
+        seedLegacyBalance(OpeningBalance(mathId, today, conducted = 10, present = 9))
         repository.recordPeriod(sessionsOf(today).first { it.courseId == mathId }.id, AttendanceOutcome.PRESENT)
         val before = stats(mathId)
         repository.retireCourse(mathId)
@@ -816,10 +848,6 @@ class RoomNinetyRepositoryTest {
         assertFalse(stats(mathId).course.retired)
         assertEquals(before.balance, stats(mathId).balance)
         assertEquals(before.summary, stats(mathId).summary)
-        assertTrue(runCatching {
-            repository.correctOpeningBalance(OpeningBalance(mathId, monday))
-        }.isFailure)
-
         assertEquals(UndoResult.DONE, repository.undo(resume.batchId))
         assertTrue(stats(mathId).course.retired)
         assertEquals(before.summary, stats(mathId).summary)
@@ -836,10 +864,10 @@ class RoomNinetyRepositoryTest {
 
     @Test fun `semester start respects opening balances for stopped courses`() = runTest {
         seedSemester(template = WeekTemplate())
-        repository.correctOpeningBalance(OpeningBalance(physId, today))
-        repository.correctOpeningBalance(OpeningBalance(labId, today))
+        seedLegacyBalance(OpeningBalance(physId, today))
+        seedLegacyBalance(OpeningBalance(labId, today))
         val cutoff = monday.plusDays(1)
-        repository.correctOpeningBalance(OpeningBalance(mathId, cutoff, conducted = 10, present = 9))
+        seedLegacyBalance(OpeningBalance(mathId, cutoff, conducted = 10, present = 9))
         repository.retireCourse(mathId)
         val before = stats(mathId).summary
 
@@ -863,14 +891,14 @@ class RoomNinetyRepositoryTest {
     @Test fun `opening balance changes emit fresh live statistics`() = kotlinx.coroutines.runBlocking {
         seedSemester()
         val balance = OpeningBalance(mathId, monday.plusDays(1), 40, 37)
-        repository.correctOpeningBalance(balance)
+        seedLegacyBalance(balance)
         val channel = kotlinx.coroutines.channels.Channel<List<CourseStats>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
         val collection = launch {
             repository.observeCourseStats(semesterId, today).collect { channel.send(it) }
         }
         try {
             kotlinx.coroutines.withTimeout(10_000) { channel.receive() }
-            repository.correctOpeningBalance(balance.copy(dutyLeave = 1))
+            seedLegacyBalance(balance.copy(dutyLeave = 1))
             val changed = kotlinx.coroutines.withTimeout(10_000) {
                 var value: CourseStats
                 do { value = channel.receive().single { it.course.id == mathId.toString() } }

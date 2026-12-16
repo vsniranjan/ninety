@@ -10,9 +10,7 @@ import com.niranjan.ninety.data.NinetyDatabase
 import com.niranjan.ninety.data.NinetyRepository
 import com.niranjan.ninety.data.SemesterSetup
 import com.niranjan.ninety.domain.CourseType
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.domain.WeekTemplate
-import com.niranjan.ninety.ui.openingCountError
 import com.niranjan.ninety.ui.userMessage
 import java.time.Clock
 import java.time.DayOfWeek
@@ -30,21 +28,13 @@ data class CourseDraft(
     val id: UUID = UUID.randomUUID(),
     val name: String = "",
     val type: CourseType = CourseType.THEORY,
-    /** ISO date when dated logging begins for this course; blank = semester start. */
-    val loggingDate: String = "",
-    val conducted: String = "0",
-    val present: String = "0",
-    val dutyLeave: String = "0",
-) {
-    val hasBalance: Boolean get() = (conducted.toLongOrNull() ?: 0L) > 0L
-}
+)
 
 data class SetupState(
     val step: Int = 0,
     val semesterName: String = "",
     val startDate: LocalDate? = null,
     val zoneId: String = ZoneId.systemDefault().id,
-    val enterAttendanceSoFar: Boolean = true,
     val courses: List<CourseDraft> = emptyList(),
     /** weekday -> slot -> draft course id */
     val timetable: Map<Pair<DayOfWeek, Int>, UUID> = emptyMap(),
@@ -56,22 +46,6 @@ data class SetupState(
     val stepCount: Int get() = 4
     val hasDraft: Boolean get() = semesterName.isNotBlank() || startDate != null || courses.isNotEmpty() ||
         enableReminder
-
-    fun asksAboutPastAttendance(today: LocalDate): Boolean =
-        startDate?.isBefore(today.minusDays(3)) == true
-
-    fun offersAttendanceSoFar(today: LocalDate): Boolean =
-        startDate?.isBefore(today) == true && (!asksAboutPastAttendance(today) || enterAttendanceSoFar)
-
-    fun prefillsAttendanceSoFar(today: LocalDate): Boolean =
-        asksAboutPastAttendance(today) && enterAttendanceSoFar
-
-    fun courseForSetup(course: CourseDraft, today: LocalDate): CourseDraft = when {
-        !offersAttendanceSoFar(today) -> course.copy(loggingDate = "", conducted = "0", present = "0",
-            dutyLeave = "0")
-        prefillsAttendanceSoFar(today) && course.loggingDate.isBlank() -> course.copy(loggingDate = today.toString())
-        else -> course
-    }
 }
 
 internal data class RemovedCourse(val draft: CourseDraft, val index: Int,
@@ -87,8 +61,6 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
 
     fun setSemesterName(value: String) = _state.update { it.copy(semesterName = value, error = null) }
     fun setStartDate(value: LocalDate) = _state.update { it.copy(startDate = value, error = null) }
-
-    fun setEnterAttendanceSoFar(value: Boolean) = _state.update { it.copy(enterAttendanceSoFar = value) }
 
     fun setEnableReminder(value: Boolean) = _state.update { it.copy(enableReminder = value) }
 
@@ -157,30 +129,11 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
 
     private fun validateCourses(s: SetupState): String? {
         if (s.courses.isEmpty()) return "Add at least one course."
-        val today = today(s.zoneId)
-        s.courses.map { s.courseForSetup(it, today) }.forEach { c ->
-            if (c.name.isBlank()) return "Enter a course name."
-            if (openingCountError(c.conducted.toLongOrNull(), c.present.toLongOrNull(),
-                    c.dutyLeave.toLongOrNull()) != null) {
-                return "Check the counts for ${c.name}."
-            }
-            if (c.hasBalance || c.loggingDate.isNotBlank()) {
-                val logging = c.loggingDate.toLocalDateOrNull()
-                    ?: return "Choose the date tracking starts for ${c.name}."
-                val start = s.startDate!!
-                if (logging < start || (c.hasBalance && logging == start)) {
-                    return "Choose a tracking start date for ${c.name} after the semester start."
-                }
-                if (logging > today) return "Choose today or an earlier tracking start date for ${c.name}."
-            }
-        }
+        if (s.courses.any { it.name.isBlank() }) return "Enter a course name."
         val names = s.courses.map { it.name.trim().lowercase(Locale.ROOT) }
         if (names.distinct().size != names.size) return "Course names must be unique within a semester."
         return null
     }
-
-    private fun String?.toLocalDateOrNull(): LocalDate? =
-        this?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     fun save(finishPrevious: UUID? = null, settings: AppSettings = AppSettings()) {
         val s = _state.value
@@ -191,16 +144,7 @@ class SetupViewModel(private val repository: NinetyRepository, private val datab
         val turnOnReminder = s.enableReminder && !settings.reminderEnabled
         viewModelScope.launch {
             try {
-                val today = today(s.zoneId)
-                val courses = s.courses.map { s.courseForSetup(it, today) }.map { c ->
-                    val balance = if (c.hasBalance) {
-                        OpeningBalance(c.id, c.loggingDate.toLocalDateOrNull()!!,
-                            c.conducted.toLong(), c.present.toLong(), c.dutyLeave.toLong())
-                    } else {
-                        OpeningBalance(c.id, c.loggingDate.toLocalDateOrNull() ?: s.startDate!!)
-                    }
-                    CourseSetup(c.id, CourseInput(c.name, c.type), balance)
-                }
+                val courses = s.courses.map { CourseSetup(it.id, CourseInput(it.name, it.type)) }
                 val timetable = WeekTemplate(s.timetable.entries.groupBy({ it.key.first },
                     { it.key.second to it.value }).mapValues { (_, p) -> p.toMap() })
                 val setup = SemesterSetup(s.semesterName.trim(), s.startDate!!, s.zoneId, courses, timetable)

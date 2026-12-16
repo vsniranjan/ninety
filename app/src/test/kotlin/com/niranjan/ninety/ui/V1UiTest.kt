@@ -19,7 +19,6 @@ import com.niranjan.ninety.NinetyApplication
 import com.niranjan.ninety.data.*
 import com.niranjan.ninety.domain.AttendanceOutcome
 import com.niranjan.ninety.domain.CourseType
-import com.niranjan.ninety.domain.OpeningBalance
 import com.niranjan.ninety.domain.WeekTemplate
 import java.io.File
 import java.time.DayOfWeek
@@ -107,8 +106,8 @@ class V1UiTest {
             }
             if (testName.methodName == "openingDutyLeaveIsIncludedInCourseTotals") {
                 openingCourseId = UUID.randomUUID()
-                repo.addCourse(semesterId, CourseSetup(openingCourseId, CourseInput("Databases", CourseType.THEORY),
-                    OpeningBalance(openingCourseId, today, 10, 8, 1)))
+                repo.addCourse(semesterId, CourseSetup(openingCourseId, CourseInput("Databases", CourseType.THEORY)))
+                app.container.database.setupDao().updateBalance(openingCourseId.toString(), today.toEpochDay(), 10, 8, 1)
             }
             if (testName.methodName == "browsedSemesterBannerPersistsAcrossTabsAndExitsInOneTap") {
                 repo.setSemesterCompleted(semesterId, true)
@@ -122,7 +121,7 @@ class V1UiTest {
 
     @Test fun todayKeepsPeriodsVisibleAndEditableAfterBulkLogging(): Unit = runBlocking {
         compose.waitUntil(15_000) { exists("mark_all") }
-        compose.onNodeWithText("Mark all present").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mark all present").assertIsDisplayed()
         for (label in listOf("Today", "Courses", "Calendar", "Settings")) {
             compose.onNode(hasTestTag("tab_${label.lowercase()}") and hasText(label)).assertIsDisplayed()
         }
@@ -134,7 +133,7 @@ class V1UiTest {
         compose.onNodeWithTag("group_periods_${first.id}").performScrollTo().performClick()
         compose.onNodeWithTag("period_${first.id}_absent").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("Mark remaining present").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Mark remaining present").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Undo").assertDoesNotExist()
         compose.onNodeWithTag("mark_all").performScrollTo().performClick()
@@ -142,7 +141,7 @@ class V1UiTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Marked 3 periods present").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("All 4 marked · 3 present · 1 absent").assertIsDisplayed()
+        compose.onNodeWithText("All 4 marked · 3 present · 1 absent").assertDoesNotExist()
         compose.onNodeWithTag("mark_all").assertDoesNotExist()
         compose.onNodeWithText("Networks Lab").assertExists()
         compose.onNodeWithTag("period_${first.id}_absent").assertIsSelected()
@@ -173,7 +172,7 @@ class V1UiTest {
         compose.waitUntil(15_000) { exists("previous_day") }
         compose.onNodeWithTag("previous_day").performClick()
         waitForDay(yesterday)
-        compose.onNode(hasTestTag("mark_all") and hasText("Mark all present"))
+        compose.onNode(hasTestTag("mark_all") and hasContentDescription("Mark all present"))
             .performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("day_complete") }
         val completed = repo.observeDay(semesterId, yesterday).first()
@@ -284,7 +283,7 @@ class V1UiTest {
         assertEquals(oldest, dates.first())
         assertTrue(dates.size > 12)
         compose.waitUntil(15_000) { exists("catch_up") }
-        compose.onNodeWithTag("catch_up").performClick()
+        compose.onNodeWithTag("catch_up").performScrollTo().performClick()
         waitForDay(oldest)
         compose.onNodeWithTag("mark_all").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("next_unmarked_day") }
@@ -340,6 +339,7 @@ class V1UiTest {
         if (yesterday.month != today.month) compose.onNodeWithTag("month_prev").performClick()
         compose.onNodeWithTag("day_cell_$yesterday").performClick()
         compose.waitUntil(10_000) { exists("calendar_mark_all") }
+        compose.onNodeWithTag("calendar_mark_all").assertTextEquals("Mark all present")
         compose.onNodeWithTag("calendar_attendance_date").assertTextEquals(yesterday.long())
         compose.onNodeWithTag("day_title").assertDoesNotExist()
         compose.onNodeWithTag("calendar_period_${period.id}_absent").performScrollTo().performClick()
@@ -505,7 +505,7 @@ class V1UiTest {
         assertTrue(repo.observeCourseStats(semesterId, today).first().all { it.summary.dutyLeave == 0L })
         compose.onNodeWithTag("confirm_action").performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("4 on duty leave", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("P3, Duty leave").fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(4L, repo.observeCourseStats(semesterId, today).first().sumOf { it.summary.dutyLeave })
     }
@@ -670,8 +670,8 @@ class V1UiTest {
         for ((name, attended) in listOf("Database Management Systems" to 19L,
             "Graph Theory" to 17L, "Formal Languages and Automata Theory" to 18L)) {
             val id = UUID.randomUUID()
-            repo.addCourse(semesterId, CourseSetup(id, CourseInput(name, CourseType.THEORY),
-                OpeningBalance(id, today, 20, attended, 0)))
+            repo.addCourse(semesterId, CourseSetup(id, CourseInput(name, CourseType.THEORY)))
+            app.container.database.setupDao().updateBalance(id.toString(), today.toEpochDay(), 20, attended, 0)
         }
         for (theme in listOf("LIGHT", "DARK")) {
             repo.updatePreferences(theme, true, false, 1140)
@@ -736,9 +736,7 @@ class V1UiTest {
             compose.onNodeWithTag("course_rename").performClick()
             capture("course-form-$mode", compose.onNode(isDialog()))
             compose.onNodeWithText("Cancel").performClick()
-            compose.onNodeWithTag("course_balance").performScrollTo().performClick()
-            capture("course-balance-$mode", compose.onNode(isDialog()))
-            compose.onNodeWithText("Cancel").performScrollTo().performClick()
+            compose.onNodeWithTag("course_balance").assertDoesNotExist()
             compose.onNodeWithTag("tab_settings").performClick()
             compose.waitUntil(10_000) { exists("open_about") }
             compose.onNodeWithTag("open_about").performScrollTo().performClick()
@@ -771,7 +769,7 @@ class V1UiTest {
         compose.onNodeWithTag("day_progress").assertDoesNotExist()
         for (mode in listOf("LIGHT", "DARK")) {
             repo.updatePreferences(mode, true, false, 1140)
-            compose.onNodeWithText("Mark all present").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Mark all present").assertIsDisplayed()
             compose.onNodeWithText("Operating Systems").assertIsDisplayed()
             capture("home-${mode.lowercase()}")
         }

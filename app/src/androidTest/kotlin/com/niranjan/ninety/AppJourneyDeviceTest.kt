@@ -101,7 +101,7 @@ class AppJourneyDeviceTest {
         rule.waitUntil(10_000) { exists("group_present") }
         rule.onNodeWithContentDescription("View periods").assertExists()
         rule.onNodeWithText("Operating Systems", substring = true).assertExists()
-        rule.onNodeWithText("Mark all present").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mark all present").assertIsDisplayed()
 
         // --- One-tap lab group action credits all three underlying periods. ---
         rule.onNodeWithTag("group_present").activate()
@@ -112,7 +112,7 @@ class AppJourneyDeviceTest {
         }
 
         // --- Mark-all fills the remaining unrecorded session only. ---
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Mark remaining present").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Mark remaining present").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("mark_all").performScrollTo().activate()
         await {
             val stats = repo.observeCourseStats(semesterId, today).first()

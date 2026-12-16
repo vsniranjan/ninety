@@ -10,7 +10,7 @@ If you already use a development build, export your data from **Settings → Sav
 
 ## What you can do
 
-- Set up a semester, courses, and a weekly timetable. Enter opening balances if you start tracking partway through the semester.
+- Set up a semester, courses, and a weekly timetable. The first timetable fills scheduled days from the semester start. Mark earlier classes individually or tap the double check next to the date to mark all remaining classes present. You can also use **Mark all present** in the calendar popup.
 - Mark the whole day present, log individual periods, or expand a lab to mark its periods separately. Duty leave earns attendance credit when recorded.
 - Catch up on unmarked days in the calendar, record holidays, copy a weekday's timetable to a special date, or add extra classes.
 - Check each course's totals, set an optional reminder, undo a new mark from its confirmation, and export or restore a JSON backup.

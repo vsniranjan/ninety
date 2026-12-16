@@ -53,7 +53,7 @@ import java.util.UUID
 internal typealias TimetableExitHandler = (() -> Unit) -> Unit
 
 @Composable
-internal fun TimetableScreen(semesterId: UUID, today: LocalDate, snackbar: SnackbarHostState, modifier: Modifier,
+internal fun TimetableScreen(semesterId: UUID, semesterStart: LocalDate, today: LocalDate, snackbar: SnackbarHostState, modifier: Modifier,
     registerExitHandler: (TimetableExitHandler?) -> Unit) {
     val model = ninetyViewModel<TimetableViewModel>(key = "timetable-$semesterId") {
         TimetableViewModel(it.repository, semesterId)
@@ -108,6 +108,7 @@ internal fun TimetableScreen(semesterId: UUID, today: LocalDate, snackbar: Snack
     LaunchedEffect(message) { displayedMessage?.let { snackbar.showSnackbar(it); model.dismissMessage() } }
 
     val savedVersions = versions
+    val firstTimetable = savedVersions?.isEmpty() == true
     val template = draft ?: savedVersions?.lastOrNull()?.template
     val inset = LocalIslandInset.current
     Column(modifier.fillMaxSize().padding(horizontal = Metrics.gap24)
@@ -115,14 +116,14 @@ internal fun TimetableScreen(semesterId: UUID, today: LocalDate, snackbar: Snack
         Column(Modifier.weight(1f).fillMaxWidth().fadingScroll(rememberScrollState())) {
             if (draft == null && savedVersions != null) {
                 ActionRow(R.drawable.ic_edit, stringResource(R.string.edit_timetable),
-                    { model.startEditing(savedVersions.lastOrNull()?.template, today) },
+                    { model.startEditing(savedVersions.lastOrNull()?.template, if (firstTimetable) semesterStart else today) },
                     modifier = Modifier.testTag("timetable_edit"))
             } else if (draft != null) {
                 ActionRow(R.drawable.ic_calendar, stringResource(R.string.timetable_effective_label),
-                    onClick = { pickEffective = true }, enabled = !saving, showChevron = true,
+                    onClick = { pickEffective = true }, enabled = !saving && !firstTimetable, showChevron = !firstTimetable,
                     modifier = Modifier.testTag("timetable_effective_date"),
                     supportingText = effectiveFrom.weekdayAndDate())
-                if (effectiveFrom < today) Text(stringResource(R.string.effective_date_past),
+                if (!firstTimetable && effectiveFrom < today) Text(stringResource(R.string.effective_date_past),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = Metrics.gap8))
             }
@@ -154,7 +155,7 @@ internal fun TimetableScreen(semesterId: UUID, today: LocalDate, snackbar: Snack
                     Text(stringResource(R.string.cancel))
                 }
                 Button(onClick = { model.save(today, ::showSaveResult) },
-                    enabled = !saving && effectiveFrom >= today,
+                    enabled = !saving && if (firstTimetable) draft?.isEmpty() == false else effectiveFrom >= today,
                     modifier = Modifier.weight(1f).heightIn(min = com.niranjan.ninety.ui.designsystem.SizeTokens.pillButton)
                         .testTag("timetable_save")) {
                     Text(stringResource(R.string.save))

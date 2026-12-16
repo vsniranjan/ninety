@@ -94,7 +94,6 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
                         day == null -> null
                         day.holiday -> stringResource(R.string.holiday_classes)
                         day.future -> stringResource(R.string.mark_future_day)
-                        day.total > 0 -> stringResource(R.string.mark_progress, day.recorded, day.total)
                         else -> null
                     }
                     if (status != null) Text(status, style = MaterialTheme.typography.bodySmall,
@@ -133,7 +132,7 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
                     modifier = Modifier.fillMaxWidth().padding(top = Metrics.gap8).heightIn(min = Metrics.target)
                         .testTag("calendar_mark_all"),
                 ) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(Metrics.gap18))
+                    Icon(painterResource(R.drawable.ic_check_all), contentDescription = null, modifier = Modifier.size(Metrics.gap18))
                     Spacer(Modifier.width(Metrics.gap8))
                     Text(stringResource(if (day.recorded == 0) R.string.mark_all_present else R.string.mark_remaining_present))
                 }
