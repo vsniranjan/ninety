@@ -112,7 +112,7 @@ class AppJourneyDeviceTest {
         }
 
         // --- Mark-all fills the remaining unrecorded session only. ---
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Mark remaining present").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Mark all present").assertExists()
         rule.onNodeWithTag("mark_all").performScrollTo().activate()
         await {
             val stats = repo.observeCourseStats(semesterId, today).first()

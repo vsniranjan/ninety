@@ -101,6 +101,7 @@ import com.niranjan.ninety.ui.slotLabel
 import com.niranjan.ninety.ui.timeRange
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -342,15 +343,17 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
     val canMarkLeave = day.groups.any { group -> group.cells.any { it.session?.canMarkDutyLeave == true } } ||
         day.extras.any { it.canMarkDutyLeave }
     val zone = LocalCollegeZone.current
-    val clock by produceState(java.time.LocalTime.now(zone), zone, isToday) {
-        while (isToday) {
-            kotlinx.coroutines.delay(30_000)
-            value = java.time.LocalTime.now(zone)
+    val activeMinute by produceState<Int?>(null, zone, day.date, isToday, day.holiday) {
+        value = null
+        if (isToday && !day.holiday) {
+            while (true) {
+                val time = ZonedDateTime.now(zone)
+                value = if (time.toLocalDate() == day.date) time.hour * 60 + time.minute else null
+                // Refresh at the next minute boundary, when a class can start or end.
+                kotlinx.coroutines.delay(60_000L - time.second * 1_000L - time.nano / 1_000_000L)
+            }
         }
     }
-    val minute = clock.hour * 60 + clock.minute
-    val starts = day.groups.flatMap { it.cells.mapNotNull { cell -> cell.session?.startMinute } } + day.extras.map { it.startMinute }
-    val now = if (isToday && !day.holiday) starts.filter { it <= minute }.maxOrNull() else null
     val returnToToday: @Composable () -> Unit = {
         BackToTodayButton(onClick = onToday, enabled = !busy, modifier = Modifier.testTag("return_today"))
     }
@@ -369,17 +372,6 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
                     Text(if (compact) day.date.short() else day.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")),
                         style = TypeTokens.caption, color = LocalPalette.current.mute)
                 }
-            }
-            if (writable && total > 0) {
-                val label = when {
-                    complete -> stringResource(R.string.mark_progress, recorded, total)
-                    recorded == 0 -> stringResource(R.string.mark_all_present)
-                    else -> stringResource(R.string.mark_remaining_present)
-                }
-                ActionIcon(R.drawable.ic_check_all, label, onMarkAll,
-                    modifier = Modifier.testTag(if (complete) "day_complete" else "mark_all"),
-                    enabled = !busy && !complete, tint = LocalPalette.current.accent, feedback = null)
-                Spacer(Modifier.width(Metrics.gap4))
             }
             ActionIcon(R.drawable.ic_back, stringResource(R.string.previous_day), onPrev,
                 enabled = !busy, modifier = Modifier.testTag("previous_day"), feedback = Haptic.DaySelect)
@@ -443,22 +435,37 @@ private fun DayContent(day: DayView, isToday: Boolean, busy: Boolean, archived: 
                 onAction = if (day.weekend) onCopyDay.takeIf { writable } else onEditTimetable)
         } else if (hasSchedule && (!day.holiday || showHolidaySchedule)) {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap12)) {
+                if (writable && total > 0) {
+                    val label = if (complete) stringResource(R.string.mark_progress, recorded, total)
+                        else stringResource(R.string.mark_all_present)
+                    val colors = LocalPalette.current
+                    val tint = if (complete) colors.mute else colors.accent
+                    val action = Modifier.fillMaxWidth().heightIn(min = SizeTokens.pillButton)
+                        .testTag(if (complete) "day_complete" else "mark_all")
+                        .semantics { contentDescription = label }
+                    Row(
+                        modifier = action.then(if (complete) Modifier else Modifier.softClick(
+                            enabled = !busy, feedback = null, fill = tint.copy(alpha = .14f), action = onMarkAll
+                        )).padding(horizontal = Metrics.gap16, vertical = Metrics.gap8),
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.gap8, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_check_all), null, Modifier.size(Metrics.gap20), tint)
+                        Text(label, style = TypeTokens.label, color = tint)
+                    }
+                }
                 day.groups.filter { !day.holiday || it.courseId != null }.forEach { group ->
                     key(group.cells.first().slot) {
-                        val live = now != null && group.cells.any { it.session?.startMinute == now }
-                        CompositionLocalProvider(LocalLive provides live) {
-                            GroupCard(group, writable, busy, onSessionClick, onQuickRecord,
-                                onGroupOutcome = { outcome -> onGroupOutcome(group, outcome) },
-                                onGroupLeave = { onGroupLeave(group) })
-                        }
+                        GroupCard(group, writable, busy, onSessionClick, onQuickRecord,
+                            onGroupOutcome = { outcome -> onGroupOutcome(group, outcome) },
+                            onGroupLeave = { onGroupLeave(group) }, activeMinute = activeMinute)
                     }
                 }
                 day.extras.forEach { extra ->
                     key(extra.id) {
-                        CompositionLocalProvider(LocalLive provides (now == extra.startMinute)) {
-                            ScheduleCard {
-                                SessionPeriod(extra, writable, busy, onSessionClick, onQuickRecord)
-                            }
+                        ScheduleCard {
+                            SessionPeriod(extra, writable, busy, onSessionClick, onQuickRecord,
+                                activeMinute = activeMinute)
                         }
                     }
                 }
@@ -496,12 +503,13 @@ private fun ScheduleCard(modifier: Modifier = Modifier, content: @Composable () 
 }
 
 private val LocalCascade = compositionLocalOf { emptyMap<UUID, Int>() }
-internal val LocalLive = compositionLocalOf { false }
+internal fun SessionView.isOngoingAt(minute: Int?): Boolean =
+    minute != null && loggable && minute >= startMinute && minute < endMinute
 
 @Composable
-private fun PeriodCaption(period: String, time: String, modifier: Modifier = Modifier) {
+private fun PeriodCaption(period: String, time: String, modifier: Modifier = Modifier, live: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.gap6)) {
-        if (LocalLive.current) {
+        if (live) {
             val opacity = if (LocalReducedMotion.current) null else rememberInfiniteTransition().animateFloat(
                 1f, .35f, infiniteRepeatable(tween(Motion.pulseHalf, easing = Motion.standard), RepeatMode.Reverse))
             Box(Modifier.size(SizeTokens.dot).graphicsLayer { alpha = opacity?.value ?: 1f }.background(LocalPalette.current.accent, CircleShape))
@@ -514,7 +522,7 @@ private fun PeriodCaption(period: String, time: String, modifier: Modifier = Mod
 internal fun GroupCard(group: SlotGroup, writable: Boolean, busy: Boolean,
     onSessionClick: (SessionView) -> Unit,
     onQuickRecord: (SessionView, AttendanceOutcome) -> Unit,
-    onGroupOutcome: (AttendanceOutcome) -> Unit, onGroupLeave: () -> Unit) {
+    onGroupOutcome: (AttendanceOutcome) -> Unit, onGroupLeave: () -> Unit, activeMinute: Int?) {
     val firstCell = group.cells.first()
     val first = firstCell.session
     if (!group.grouped || first == null) {
@@ -524,7 +532,7 @@ internal fun GroupCard(group: SlotGroup, writable: Boolean, busy: Boolean,
                 OpenSlot(cell)
             } else {
                 ScheduleCard {
-                    SessionPeriod(session, writable, busy, onSessionClick, onQuickRecord)
+                    SessionPeriod(session, writable, busy, onSessionClick, onQuickRecord, activeMinute = activeMinute)
                 }
             }
         }
@@ -541,7 +549,8 @@ internal fun GroupCard(group: SlotGroup, writable: Boolean, busy: Boolean,
         Row(Modifier.fillMaxWidth().heightIn(min = Metrics.target), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = Metrics.gap4)) {
                 Text(first.courseName, style = MaterialTheme.typography.titleMedium)
-                PeriodCaption(periodRange, PeriodTimes.label(first.startMinute))
+                PeriodCaption(periodRange, PeriodTimes.label(first.startMinute),
+                    live = group.cells.any { it.session?.isOngoingAt(activeMinute) == true })
             }
             if (writable && remaining == group.cells.size && !expanded) {
                 MarkControl(AttendanceOutcome.UNRECORDED, !busy, false, "group",
@@ -589,7 +598,8 @@ internal fun GroupCard(group: SlotGroup, writable: Boolean, busy: Boolean,
             Column(Modifier.padding(top = Metrics.gap8), verticalArrangement = Arrangement.spacedBy(Metrics.gap8)) {
                 group.cells.forEach { cell ->
                     cell.session?.let { session ->
-                        SessionPeriod(session, writable, busy, onSessionClick, onQuickRecord, showCourseName = false)
+                        SessionPeriod(session, writable, busy, onSessionClick, onQuickRecord,
+                            showCourseName = false, activeMinute = activeMinute)
                     }
                 }
             }
@@ -622,7 +632,7 @@ private fun OpenSlot(cell: SlotCell) {
 @Composable
 private fun SessionPeriod(session: SessionView, writable: Boolean, busy: Boolean,
     onSessionClick: (SessionView) -> Unit, onQuickRecord: (SessionView, AttendanceOutcome) -> Unit,
-    showCourseName: Boolean = true) {
+    showCourseName: Boolean = true, activeMinute: Int?) {
     val period = if (session.origin == SessionOrigin.EXTRA) stringResource(R.string.extra) else slotLabel(session.slot)
     val times = if (showCourseName && session.origin != SessionOrigin.EXTRA) PeriodTimes.label(session.startMinute)
         else timeRange(session.startMinute, session.endMinute)
@@ -682,7 +692,7 @@ private fun SessionPeriod(session: SessionView, writable: Boolean, busy: Boolean
                         Text(session.courseName, style = TypeTokens.rowTitle,
                             textDecoration = if (session.cancelled) TextDecoration.LineThrough else null)
                     }
-                    PeriodCaption(period, times)
+                    PeriodCaption(period, times, live = session.isOngoingAt(activeMinute))
                 }
                 if (inlineMarks) marks()
             }

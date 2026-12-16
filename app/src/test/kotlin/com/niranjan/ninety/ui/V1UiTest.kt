@@ -133,8 +133,10 @@ class V1UiTest {
         compose.onNodeWithTag("group_periods_${first.id}").performScrollTo().performClick()
         compose.onNodeWithTag("period_${first.id}_absent").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithContentDescription("Mark remaining present").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("period_${first.id}_absent") and isSelected())
+                .fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("mark_all").assertTextEquals("Mark all present")
         compose.onNodeWithText("Undo").assertDoesNotExist()
         compose.onNodeWithTag("mark_all").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("day_complete") }
@@ -340,13 +342,18 @@ class V1UiTest {
         compose.onNodeWithTag("day_cell_$yesterday").performClick()
         compose.waitUntil(10_000) { exists("calendar_mark_all") }
         compose.onNodeWithTag("calendar_mark_all").assertTextEquals("Mark all present")
+        val mark = compose.onNodeWithTag("calendar_mark_all").fetchSemanticsNode().boundsInRoot
+        val open = compose.onNodeWithTag("calendar_open_full_day").fetchSemanticsNode().boundsInRoot
+        assertTrue("Calendar actions need a gap", mark.bottom < open.top)
+        capture("calendar-actions", compose.onNode(isDialog()))
         compose.onNodeWithTag("calendar_attendance_date").assertTextEquals(yesterday.long())
         compose.onNodeWithTag("day_title").assertDoesNotExist()
         compose.onNodeWithTag("calendar_period_${period.id}_absent").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasTestTag("calendar_mark_all") and hasText("Mark remaining present"))
+            compose.onAllNodes(hasTestTag("calendar_period_${period.id}_absent") and isSelected())
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("calendar_mark_all").assertTextEquals("Mark all present")
         compose.onNodeWithTag("calendar_mark_all").performClick()
         compose.waitUntil(10_000) { !exists("calendar_mark_all") }
         compose.onNodeWithTag("calendar_period_${period.id}_absent").assertIsSelected()

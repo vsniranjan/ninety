@@ -4,7 +4,6 @@ import android.os.Bundle
 import com.niranjan.ninety.data.*
 import com.niranjan.ninety.domain.*
 import com.niranjan.ninety.ui.day.GroupCard
-import com.niranjan.ninety.ui.day.LocalLive
 import com.niranjan.ninety.ui.calendar.DayCell
 import java.time.LocalDate
 import java.util.UUID
@@ -126,20 +125,18 @@ private fun GalleryClasses(open: () -> Unit) {
     }
     var records by remember { mutableStateOf(sessions) }
     val group = SlotGroup(course, records.map { SlotCell(it.slot!!, it.startMinute, it.endMinute, it) })
-    CompositionLocalProvider(LocalLive provides true) {
-        GroupCard(group, true, false, { open() }, { session, value ->
-            val next = if (session.outcome == value) AttendanceOutcome.UNRECORDED else value
-            service.play(when (next) {
-                AttendanceOutcome.UNRECORDED -> Haptic.Unmark
-                AttendanceOutcome.PRESENT -> Haptic.Present
-                else -> Haptic.Absent
-            })
-            records = records.map { if (it.id == session.id) it.copy(outcome = next) else it }
-        }, { outcome ->
-            service.play(if (outcome == AttendanceOutcome.PRESENT) Haptic.Present else Haptic.Absent)
-            records = records.map { if (it.recorded) it else it.copy(outcome = outcome) }
-        }, { records = records.map { it.copy(outcome = AttendanceOutcome.DUTY_LEAVE) } })
-    }
+    GroupCard(group, true, false, { open() }, { session, value ->
+        val next = if (session.outcome == value) AttendanceOutcome.UNRECORDED else value
+        service.play(when (next) {
+            AttendanceOutcome.UNRECORDED -> Haptic.Unmark
+            AttendanceOutcome.PRESENT -> Haptic.Present
+            else -> Haptic.Absent
+        })
+        records = records.map { if (it.id == session.id) it.copy(outcome = next) else it }
+    }, { outcome ->
+        service.play(if (outcome == AttendanceOutcome.PRESENT) Haptic.Present else Haptic.Absent)
+        records = records.map { if (it.recorded) it else it.copy(outcome = outcome) }
+    }, { records = records.map { it.copy(outcome = AttendanceOutcome.DUTY_LEAVE) } }, activeMinute = sessions.first().startMinute)
 }
 
 @Composable

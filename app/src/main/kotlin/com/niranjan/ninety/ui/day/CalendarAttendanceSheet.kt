@@ -1,6 +1,7 @@
 package com.niranjan.ninety.ui.day
 
 import com.niranjan.ninety.ui.designsystem.Metrics
+import com.niranjan.ninety.ui.designsystem.SpaceTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,7 +87,7 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
         tonalElevation = Metrics.zero,
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
-            .padding(start = Metrics.gap24, end = Metrics.gap24, bottom = Metrics.gap8)) {
+            .padding(start = Metrics.gap24, end = Metrics.gap24, bottom = Metrics.gap16)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = Metrics.gap4)) {
                     Text(date.long(), style = MaterialTheme.typography.titleLarge,
@@ -129,14 +131,15 @@ internal fun CalendarAttendanceSheet(semesterId: UUID, date: LocalDate,
                     },
                     enabled = !busy,
                     feedback = null,
-                    modifier = Modifier.fillMaxWidth().padding(top = Metrics.gap8).heightIn(min = Metrics.target)
+                    modifier = Modifier.fillMaxWidth().padding(top = SpaceTokens.itemGap).heightIn(min = Metrics.target)
                         .testTag("calendar_mark_all"),
                 ) {
                     Icon(painterResource(R.drawable.ic_check_all), contentDescription = null, modifier = Modifier.size(Metrics.gap18))
                     Spacer(Modifier.width(Metrics.gap8))
-                    Text(stringResource(if (day.recorded == 0) R.string.mark_all_present else R.string.mark_remaining_present))
+                    Text(stringResource(R.string.mark_all_present))
                 }
             }
+            Spacer(Modifier.height(SpaceTokens.itemGap))
             GhostButton(onClick = onOpenFullDay, enabled = !busy,
                 modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = Metrics.target)
                     .testTag("calendar_open_full_day")) {

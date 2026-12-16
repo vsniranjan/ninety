@@ -28,7 +28,6 @@
     <string name="viewing_semester_back_to_active">Viewing %1$s · Back to %2$s</string>
     <string name="viewing_semester_back_to_settings">Viewing %1$s · Back to semesters</string>
     <string name="mark_all_present">Mark all present</string>
-    <string name="mark_remaining_present">Mark remaining present</string>
     <string name="no_current_semester">No current semester.</string>
     <string name="open_settings">Open Settings</string>
     <string name="back">Back</string>
