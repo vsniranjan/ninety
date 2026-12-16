@@ -193,6 +193,7 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
             }
         }
 
+        if (state.settings.reminderEnabled) ReminderAccessRow()
         val backupLabel = stringResource(R.string.backup)
         val restoreLabel = stringResource(R.string.restore_backup)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics { paneTitle = backupLabel }, horizontalArrangement = Arrangement.spacedBy(Metrics.gap14)) {

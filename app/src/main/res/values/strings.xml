@@ -241,7 +241,7 @@
     <string name="periods_not_marked">Periods not marked</string>
     <string name="no_marked_periods">No marked periods</string>
     <string name="reminder_channel">Attendance reminders</string>
-    <string name="reminder_channel_description">Approximate end-of-day reminders to mark attendance.</string>
+    <string name="reminder_channel_description">Daily reminders for unmarked attendance.</string>
     <string name="record_today_reminder">Mark today\'s attendance</string>
     <string name="select_all_periods">Select all periods</string>
     <string name="no_attendance_to_mark">No attendance to mark</string>
@@ -292,7 +292,7 @@
     <string name="cancel_setup">Cancel setup</string>
     <string name="discard_setup">Discard this setup?</string>
     <string name="setup_course_removed">Course removed from setup</string>
-    <string name="reminder_permission_denied">Allow notifications to get attendance reminders.</string>
+    <string name="reminder_permission_denied">Allow notifications for reminders.</string>
     <string name="edit_semester_heading">Edit semester</string>
     <string name="future_holiday_body">Attendance will not be due on this date.</string>
     <string name="remove_future_holiday_body">The regular schedule will be available for this date.</string>
@@ -332,4 +332,10 @@
     <string name="about_source">Source code on GitHub</string>
     <string name="font_license">Font license</string>
     <string name="browser_error">Couldn’t open the link. Check your browser settings.</string>
+    <string name="exact_alarm_title">Allow precise reminders?</string>
+    <string name="exact_alarm_hint">Turn on “Alarms &amp; reminders” for Ninety.</string>
+    <string name="allow_exact_alarm">Allow precise reminders</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="reminder_settings">Open settings</string>
+    <string name="reminder_later">Later</string>
 </resources>

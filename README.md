@@ -57,7 +57,7 @@ Run `./gradlew :app:assembleRelease` to build the unsigned package. With the pri
 
 GitHub Actions runs the same host checks and verifies the committed Room schemas. Test and lint reports are under each module's `build/reports/`. The app tests generate synthetic screenshots under `app/build/qa/v1/`. See [device testing](docs/device-testing.md) for instrumentation instructions.
 
-The [attendance rules](docs/attendance.md) describe the timetable, eligibility, and calculation. The `:domain` module implements the calculation and schedule resolution. The `:app` module contains the Compose UI, Room storage, and WorkManager reminders. When changing persistence, include the corresponding Room schema and migration coverage.
+The [attendance rules](docs/attendance.md) describe the timetable, eligibility, and calculation. The `:domain` module implements the calculation and schedule resolution. The `:app` module contains the Compose UI, Room storage, and AlarmManager reminders. When changing persistence, include the corresponding Room schema and migration coverage.
 
 ## Data and privacy
 

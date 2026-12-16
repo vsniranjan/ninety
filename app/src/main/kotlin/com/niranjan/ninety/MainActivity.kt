@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
             }
             NinetyTheme(dark = dark, hapticsEnabled = state.loaded && state.settings.haptics) {
                 NinetyApp(model)
+                if (state.loaded && state.settings.reminderEnabled) {
+                    com.niranjan.ninety.ui.settings.ReminderAccess((application as NinetyApplication).container.reminders)
+                }
             }
         }
     }

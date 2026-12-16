@@ -130,6 +130,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             busy.value = true
             runCatching {
                 repository.restoreBackup(pending.first)
+                container.reminders.restoreCount.value++
                 container.reminders.reconcile()
             }
                 .onSuccess { info.value = "Backup restored." }

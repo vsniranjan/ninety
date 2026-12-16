@@ -15,7 +15,7 @@ class AppContainer(context: android.content.Context,
 ) {
     val repository: NinetyRepository = RoomNinetyRepository(database, clock)
     val backupExportSettings by lazy { BackupExportSettings(context.applicationContext, clock) }
-    val reminders: ReminderScheduler = ReminderScheduler(context, repository)
+    val reminders: ReminderScheduler = ReminderScheduler(context, repository, clock)
 }
 
 open class NinetyApplication : Application() {

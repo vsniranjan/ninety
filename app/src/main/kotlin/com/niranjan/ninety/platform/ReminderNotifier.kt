@@ -16,22 +16,14 @@ import com.niranjan.ninety.R
 import com.niranjan.ninety.data.NinetyRepository
 import java.time.Clock
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 
 object ReminderNotifier {
-    private const val CHANNEL_ID = "attendance_reminders"
+    internal const val CHANNEL_ID = "attendance_reminders"
     private const val NOTIFICATION_ID = 90
 
-    /** Minutes until the next approximate reminder time. */
-    fun initialDelayMinutes(reminderMinute: Int, now: LocalDateTime = LocalDateTime.now()): Long {
-        var target = now.toLocalDate().atTime(reminderMinute / 60, reminderMinute % 60)
-        if (!target.isAfter(now)) target = target.plusDays(1)
-        return ChronoUnit.MINUTES.between(now, target).coerceAtLeast(1)
-    }
 
     /** Check today's obligations without recording attendance. */
     suspend fun runCheck(context: Context, repository: NinetyRepository, clock: Clock) {

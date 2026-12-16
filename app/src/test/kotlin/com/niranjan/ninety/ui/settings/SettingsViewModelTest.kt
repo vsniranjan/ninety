@@ -1,5 +1,6 @@
 package com.niranjan.ninety.ui.settings
 
+import android.app.AlarmManager
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -33,12 +34,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsViewModelTest {
+    @Test
+    fun restoreRequestsAccessAndReplacesTheReminderWithoutDuplicates() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val clock = Clock.fixed(Instant.parse("2026-12-16T12:00:00Z"), ZoneOffset.UTC)
+        val db = Room.inMemoryDatabaseBuilder(context, NinetyDatabase::class.java)
+            .addCallback(NinetyDatabase.integrityCallback).allowMainThreadQueries().build()
+        try {
+            val container = AppContainer(context, db, clock)
+            val repository = container.repository
+            val model = SettingsViewModel(container)
+            val course = CourseSetup(input = CourseInput("Math", CourseType.THEORY))
+            repository.createSemester(SemesterSetup("Spring", LocalDate.now(clock), "Asia/Kolkata", listOf(course),
+                WeekTemplate(mapOf(DayOfWeek.WEDNESDAY to mapOf(1 to course.courseId)))))
+            repository.updatePreferences("SYSTEM", true, true, 19 * 60)
+            val backup = repository.exportBackup()
+            repository.updatePreferences("SYSTEM", true, false, 0)
+            val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+            ShadowAlarmManager.setCanScheduleExactAlarms(false)
+            model.pendingRestore.value = backup to repository.validateBackup(backup)
+            model.confirmRestore()
+            model.pendingRestore.first { it == null }
+            assertNull(model.messages.value)
+            assertEquals(1, container.reminders.restoreCount.value)
+            assertTrue(alarms.scheduledAlarms.single().windowLengthMs != 0L)
+
+            ShadowAlarmManager.setCanScheduleExactAlarms(true)
+            container.reminders.reconcile()
+            val alarm = alarms.scheduledAlarms.single()
+            assertEquals(0L, alarm.windowLengthMs)
+            assertEquals(Instant.parse("2026-12-16T13:30:00Z").toEpochMilli(), alarm.triggerAtMs)
+            assertTrue(alarm.isAllowWhileIdle)
+            repository.updatePreferences("SYSTEM", true, false, 0)
+            container.reminders.reconcile()
+            assertTrue(alarms.scheduledAlarms.isEmpty())
+        } finally {
+            db.close()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun `only a successful write records a device local backup timestamp`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
