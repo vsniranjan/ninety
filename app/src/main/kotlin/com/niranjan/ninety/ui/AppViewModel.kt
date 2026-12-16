@@ -44,6 +44,7 @@ suspend fun MutableStateFlow<String?>.guard(block: suspend () -> Unit) {
 
 class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository
+    internal val updates by lazy { Updates(container.updatePreferences, container.clock, viewModelScope) }
 
     val appState: StateFlow<AppState> = repository.observeAppState()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())

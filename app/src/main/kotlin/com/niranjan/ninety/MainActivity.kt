@@ -46,6 +46,12 @@ class MainActivity : ComponentActivity() {
             }
             NinetyTheme(dark = dark, hapticsEnabled = state.loaded && state.settings.haptics) {
                 NinetyApp(model)
+                if (state.loaded && !state.needsSetup) {
+                    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        model.updates.checkForUpdates()
+                    }
+                    com.niranjan.ninety.ui.settings.UpdateSheet(model.updates)
+                }
                 if (state.loaded && state.settings.reminderEnabled) {
                     com.niranjan.ninety.ui.settings.ReminderAccess((application as NinetyApplication).container.reminders)
                 }

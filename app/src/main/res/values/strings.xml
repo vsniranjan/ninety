@@ -313,4 +313,17 @@
     <string name="allow_notifications">Allow notifications</string>
     <string name="reminder_settings">Open settings</string>
     <string name="reminder_later">Later</string>
+    <string name="app_updates">App updates</string>
+    <string name="automatic_updates">Check automatically</string>
+    <string name="updates_hint">Check GitHub once a day when you open Ninety. Your attendance stays on this device.</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="checking_updates">Checking GitHub…</string>
+    <string name="update_current">Ninety %1$s is up to date.</string>
+    <string name="update_error">Couldn’t check GitHub. Try again later.</string>
+    <string name="update_available">Ninety %1$s is available</string>
+    <string name="update_installed">Installed version · %1$s</string>
+    <string name="download_update">Download update</string>
+    <string name="release_notes">View release notes</string>
+    <string name="update_later">Remind me later</string>
+    <string name="update_install">Open the downloaded APK to install the update.</string>
 </resources>

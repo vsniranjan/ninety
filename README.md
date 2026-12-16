@@ -61,7 +61,7 @@ The [attendance rules](docs/attendance.md) describe the timetable, eligibility, 
 
 ## Data and privacy
 
-Ninety stores records on the device and uses no accounts, analytics, or Internet permission. App backup rules exclude attendance data from automatic backup and device transfer. The only export is the JSON backup you choose to save through Android's file picker. It contains your attendance records. Restore previews the file before replacing local data.
+Ninety stores records on the device and uses no accounts or analytics. Internet access is used to check GitHub Releases for updates. After setup, Ninety checks on opening at most once every 24 hours. Disable automatic checks or check manually in Settings → App updates. GitHub receives standard request metadata such as your IP address. No attendance records are sent. App backup rules exclude attendance data from automatic backup and device transfer. The only export is the JSON backup you choose to save through Android's file picker. It contains your attendance records. Restore previews the file before replacing local data.
 
 The app writes backup format 3. During migration from database schema 3 to 4, old duty leave marks become unrecorded, opening duty leave counts reset to zero, and previous undo history is cleared.
 

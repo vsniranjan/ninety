@@ -90,7 +90,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
+internal fun SettingsScreen(snackbar: SnackbarHostState, updates: com.niranjan.ninety.ui.Updates, onNewSemester: () -> Unit = {},
     onOpenSemester: (UUID) -> Unit) {
     val model = ninetyViewModel<SettingsViewModel>(key = "settings") { SettingsViewModel(it) }
     val state by model.appState.collectAsStateWithLifecycle()
@@ -223,6 +223,8 @@ fun SettingsScreen(snackbar: SnackbarHostState, onNewSemester: () -> Unit = {},
                     modifier = Modifier.padding(horizontal = NinetyDimensions.small, vertical = Metrics.gap4))
             }
         }
+
+        UpdateSettings(updates)
 
         ActionRow(R.drawable.ic_info, stringResource(R.string.about_ninety), { about = true },
             showChevron = true, modifier = Modifier.testTag("open_about"))

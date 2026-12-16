@@ -14,6 +14,7 @@ class AppContainer(context: android.content.Context,
     val clock: Clock = Clock.systemUTC(),
 ) {
     val repository: NinetyRepository = RoomNinetyRepository(database, clock)
+    val updatePreferences by lazy { context.applicationContext.getSharedPreferences("updates", 0) }
     val backupExportSettings by lazy { BackupExportSettings(context.applicationContext, clock) }
     val reminders: ReminderScheduler = ReminderScheduler(context, repository, clock)
 }

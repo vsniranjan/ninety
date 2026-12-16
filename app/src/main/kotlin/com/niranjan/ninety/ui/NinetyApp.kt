@@ -336,7 +336,7 @@ private fun MainScaffold(appModel: AppViewModel) {
                                             Text(stringResource(R.string.settings), style = TypeTokens.title,
                                                 modifier = Modifier.padding(horizontal = SpaceTokens.screenX, vertical = Metrics.gap12)
                                                     .semantics { heading() })
-                                            SettingsScreen(snackbar,
+                                            SettingsScreen(snackbar, appModel.updates,
                                                 onNewSemester = { appModel.viewSemester(null); appModel.openSetup() },
                                                 onOpenSemester = { nav.navigate("settings/semester/$it") })
                                         }
