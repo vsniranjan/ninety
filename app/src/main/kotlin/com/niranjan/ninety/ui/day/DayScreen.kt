@@ -618,11 +618,19 @@ private fun OpenSlot(cell: SlotCell) {
     val title = cell.projectedCourseName
     val period = slotLabel(cell.slot)
     val start = PeriodTimes.label(cell.startMinute)
-    if (title == null) {
-        PeriodCaption(period, "$start · ${stringResource(R.string.free_period)}",
-            Modifier.padding(horizontal = NinetyDimensions.content, vertical = Metrics.gap4))
-    } else {
-        ScheduleCard {
+    ScheduleCard {
+        if (title == null) {
+            val muted = LocalPalette.current.mute
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.free_period_title), style = MaterialTheme.typography.titleMedium,
+                        color = muted)
+                    PeriodCaption(period, start)
+                }
+                Icon(painterResource(R.drawable.ic_clock), null, Modifier.size(Metrics.gap22), tint = muted)
+            }
+        } else {
             Text(title, style = MaterialTheme.typography.titleMedium)
             PeriodCaption(period, start)
         }

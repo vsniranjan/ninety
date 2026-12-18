@@ -324,7 +324,6 @@ private fun MainScaffold(appModel: AppViewModel) {
                                         }
                                         ROUTE_COURSES -> SemesterContent(semesterId, openSettings) { id ->
                                             CoursesScreen(id, today, snackbar,
-                                                onEditTimetable = { openTimetable(ROUTE_COURSES) },
                                                 onOpenCourse = { nav.navigate("courses/detail/$it") })
                                         }
                                         ROUTE_CALENDAR -> SemesterContent(semesterId, openSettings) { id ->

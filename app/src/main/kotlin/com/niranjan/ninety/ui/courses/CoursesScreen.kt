@@ -4,6 +4,8 @@ import com.niranjan.ninety.ui.designsystem.LocalIslandInset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -31,9 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import com.niranjan.ninety.ui.designsystem.GhostButton
 import androidx.compose.runtime.Composable
@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.CourseInput
-import com.niranjan.ninety.data.CourseSetup
 import com.niranjan.ninety.data.CourseStats
 import com.niranjan.ninety.domain.AttendanceSummary
 import com.niranjan.ninety.domain.CourseType
@@ -71,57 +70,27 @@ import com.niranjan.ninety.ui.designsystem.SectionLabel
 import com.niranjan.ninety.ui.displayMessage
 import com.niranjan.ninety.ui.ninetyViewModel
 import com.niranjan.ninety.ui.percentOf
-import com.niranjan.ninety.ui.setup.CourseDraft
-import com.niranjan.ninety.ui.setup.CourseDraftDialog
 import com.niranjan.ninety.ui.weekdayAndDate
 import java.time.LocalDate
 import java.util.UUID
 
 @Composable
 fun CoursesScreen(semesterId: UUID, today: LocalDate, snackbar: SnackbarHostState,
-    onEditTimetable: () -> Unit, onOpenCourse: (String) -> Unit) {
+    onOpenCourse: (String) -> Unit) {
     val model = ninetyViewModel<CoursesViewModel>(key = "courses-$semesterId-$today") {
         CoursesViewModel(it.repository, semesterId, today)
     }
     val stats by model.stats.collectAsStateWithLifecycle()
-    val saving by model.saving.collectAsStateWithLifecycle()
-    val added by model.courseAdded.collectAsStateWithLifecycle()
-    var adding by rememberSaveable(semesterId) { mutableStateOf(false) }
-    var showAttendanceRules by rememberSaveable { mutableStateOf(false) }
     var showStopped by rememberSaveable(semesterId) { mutableStateOf(false) }
-    val addedMessage = stringResource(R.string.course_added_timetable)
-    val timetableLabel = stringResource(R.string.timetable)
-
     CourseMessages(model, snackbar)
-    LaunchedEffect(added) {
-        if (added) {
-            adding = false
-            try {
-                if (snackbar.showSnackbar(addedMessage, actionLabel = timetableLabel,
-                        duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-                    onEditTimetable()
-                }
-            } finally {
-                model.courseAdded.value = false
-            }
-        }
-    }
 
     val list = stats
     val active = list.orEmpty().filterNot { it.course.retired }
     if (list == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else Column {
-        Column(Modifier.padding(horizontal = SpaceTokens.screenX)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.courses), Modifier.weight(1f), style = TypeTokens.title)
-                ActionIcon(R.drawable.ic_info, stringResource(R.string.attendance_rules_title),
-                    { showAttendanceRules = true }, modifier = Modifier.testTag("attendance_rules"), feedback = Haptic.SheetOpen)
-                Spacer(Modifier.width(Metrics.gap12))
-                ActionIcon(R.drawable.ic_add, stringResource(R.string.add_course), { adding = true },
-                    modifier = Modifier.testTag("add_course"))
-            }
-        }
+        Text(stringResource(R.string.courses), style = TypeTokens.title,
+            modifier = Modifier.padding(horizontal = SpaceTokens.screenX).semantics { heading() })
         val listState = tabListState()
         LazyColumn(
         Modifier.fillMaxSize().topFade(listState).testTag("courses_list"),
@@ -131,16 +100,11 @@ fun CoursesScreen(semesterId: UUID, today: LocalDate, snackbar: SnackbarHostStat
     ) {
         if (active.isEmpty()) {
             item {
-                EmptyState(stringResource(R.string.no_tracked_courses),
-                    actionLabel = stringResource(R.string.add_course), onAction = { adding = true })
+                EmptyState(stringResource(R.string.no_tracked_courses))
             }
         }
         itemsIndexed(active, key = { _, item -> item.course.id }) { index, item ->
             Box(Modifier.enterItem(index)) { CourseRow(item) { onOpenCourse(item.course.id) } }
-        }
-        item {
-            ActionRow(R.drawable.ic_calendar, timetableLabel, onEditTimetable,
-                modifier = Modifier.padding(top = Metrics.gap8).testTag("open_timetable"))
         }
         val stopped = list.filter { it.course.retired }
         if (stopped.isNotEmpty()) {
@@ -159,17 +123,6 @@ fun CoursesScreen(semesterId: UUID, today: LocalDate, snackbar: SnackbarHostStat
         item { Spacer(Modifier.height(Metrics.gap24)) }
     }
 
-    }
-    if (showAttendanceRules) AttendanceRulesSheet { showAttendanceRules = false }
-    if (adding) {
-        val draft = remember { CourseDraft() }
-        val names = list.orEmpty().map { CourseDraft(id = UUID.fromString(it.course.id), name = it.course.name) }
-        CourseDraftDialog(draft, names,
-            onSave = { input ->
-                model.addCourse(CourseSetup(input.id, CourseInput(input.name, input.type)))
-            },
-            onDismiss = { if (!saving) adding = false },
-            nameTag = "course_name", saveTag = "course_save", saving = saving)
     }
 }
 
@@ -286,13 +239,19 @@ private fun CourseRow(item: CourseStats, onClick: () -> Unit) {
         .softClick(Depth.Flat, NinetyDimensions.panel, fill = colors.shadowLight,
             actionLabel = stringResource(R.string.open_course, item.course.name), action = onClick)
         .padding(horizontal = Metrics.gap16, vertical = Metrics.gap10),
-        horizontalArrangement = Arrangement.spacedBy(Metrics.gap16),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gap12),
         verticalAlignment = Alignment.CenterVertically) {
         AttendanceRing(summary, if (below) colors.warn else colors.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.gap4)) {
             Text(item.course.name, style = TypeTokens.itemTitle, color = colors.ink)
             Text(caption, style = TypeTokens.caption, color = if (below || summary.hasIncompleteData) colors.warn else colors.mute)
         }
+        val spokenTotal = stringResource(R.string.counted_as_attended, summary.credited, summary.conducted)
+        Text(stringResource(R.string.course_attended_total, summary.credited, summary.conducted),
+            modifier = Modifier.background(colors.bg, RoundedCornerShape(RadiusTokens.pill))
+                .padding(horizontal = Metrics.gap8, vertical = Metrics.gap6)
+                .clearAndSetSemantics { contentDescription = spokenTotal },
+            style = TypeTokens.label, color = colors.ink, textAlign = TextAlign.Center)
         Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(Metrics.gap18), tint = colors.mute)
     }
 }

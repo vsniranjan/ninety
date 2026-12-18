@@ -187,7 +187,13 @@ internal fun NinetySnackbarHost(state: SnackbarHostState) {
     SnackbarHost(state) { data ->
         Snackbar(modifier = Modifier.padding(Metrics.gap12).neumorphic(Depth.R3, NinetyDimensions.pill),
             shape = NinetyDimensions.pill, containerColor = LocalPalette.current.bg, contentColor = LocalPalette.current.ink,
-            action = { data.visuals.actionLabel?.let { GhostButton(data::performAction) { Text(it, color = LocalPalette.current.accent) } } }) {
+            action = {
+                data.visuals.actionLabel?.let { label ->
+                    GhostButton(data::performAction, modifier = Modifier.padding(vertical = Metrics.gap8)) {
+                        Text(label, color = LocalPalette.current.accent)
+                    }
+                }
+            }) {
             Text(data.visuals.message)
         }
     }

@@ -21,7 +21,7 @@
     <string name="course_unavailable">Course unavailable</string>
     <string name="open_course">Open %1$s</string>
     <string name="course_credit_total">%1$d of %2$d</string>
-    <string name="course_added_timetable">Added. Put it on the timetable?</string>
+    <string name="course_attended_total">%1$d/%2$d</string>
     <string name="duty_leave">Duty leave</string>
     <string name="settings">Settings</string>
     <string name="timetable">Timetable</string>
@@ -81,7 +81,6 @@
     </plurals>
     <string name="view_periods">View periods</string>
     <string name="hide_periods">Hide periods</string>
-    <string name="attendance_minimum">90% minimum</string>
     <string name="no_tracked_courses">No tracked courses</string>
     <plurals name="course_recovery_compact">
         <item quantity="one">Attend the next %1$d period</item>
@@ -137,6 +136,7 @@
     <string name="save">Save</string>
     <string name="ok">OK</string>
     <string name="free_period">Free</string>
+    <string name="free_period_title">Free period</string>
     <string name="period_description">%1$s, period %2$d, %3$s</string>
     <plurals name="timetable_saved_conflicts">
         <item quantity="one">%1$d period you already marked was left as it was.</item>

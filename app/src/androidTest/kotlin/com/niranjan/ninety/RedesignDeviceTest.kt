@@ -183,23 +183,24 @@ class RedesignDeviceTest {
                 capture("phone-light-course-stop")
                 cancel()
                 ui.onNodeWithTag("tab_courses").performClick()
-                ui.onNodeWithTag("courses_list").performScrollToNode(hasTestTag("attendance_rules"))
-                ui.onNodeWithTag("attendance_rules").performClick()
-                capture("phone-light-attendance-rules")
-                back()
-                ui.onNodeWithTag("courses_list").performScrollToNode(hasTestTag("add_course"))
-                ui.onNodeWithTag("add_course").performClick()
-                waitFor("course_name")
-                capture("phone-light-course-editor")
-                ui.onNodeWithText("Cancel", substring = false).performClick()
+                waitFor("courses_list")
+                ui.onNodeWithTag("attendance_rules").assertDoesNotExist()
+                ui.onNodeWithTag("add_course").assertDoesNotExist()
+                ui.onNodeWithTag("open_timetable").assertDoesNotExist()
             }
-            ui.onNodeWithTag("courses_list").performScrollToNode(hasTestTag("open_timetable"))
-            ui.onNodeWithTag("open_timetable").performClick()
+            tab("calendar")
+            waitFor("calendar_list")
+            ui.onNodeWithTag("calendar_list").performScrollToNode(hasTestTag("calendar_timetable"))
+            ui.onNodeWithTag("calendar_timetable").performClick()
             waitFor("timetable_edit")
             capture("phone-${theme.lowercase()}-timetable")
             ui.onNodeWithTag("timetable_edit").performClick()
             capture("phone-${theme.lowercase()}-timetable-edit")
             if (theme == "Light") {
+                ui.onNodeWithTag("add_course").performScrollTo().performClick()
+                waitFor("course_name")
+                capture("phone-light-course-editor")
+                ui.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
                 ui.onNodeWithTag("timetable_effective_date").performScrollTo().performClick()
                 capture("phone-light-timetable-date")
                 back()
@@ -260,15 +261,18 @@ class RedesignDeviceTest {
             .map { it.entity.id }.toSet())
     }
 
-    @Test fun addCourseWithoutPastTotalsOffersTimetable() = runBlocking {
+    @Test fun timetableEditorCreatesAnAssignableCourseWithoutPastTotals() = runBlocking {
         val initial = CourseSetup(input = CourseInput("Operating Systems", CourseType.THEORY))
         val semester = repo.createSemester(SemesterSetup("Course add fixture", today.minusDays(7),
             ZoneId.systemDefault().id, listOf(initial), WeekTemplate()))
-        waitFor("tab_courses")
-        tab("courses")
-        waitFor("courses_list")
-        ui.onNodeWithTag("courses_list").performScrollToNode(hasTestTag("add_course"))
-        ui.onNodeWithTag("add_course").performClick()
+        waitFor("tab_calendar")
+        tab("calendar")
+        waitFor("calendar_list")
+        ui.onNodeWithTag("calendar_list").performScrollToNode(hasTestTag("calendar_timetable"))
+        ui.onNodeWithTag("calendar_timetable").performClick()
+        waitFor("timetable_edit")
+        ui.onNodeWithTag("timetable_edit").performClick()
+        ui.onNodeWithTag("add_course").performScrollTo().performClick()
         ui.onNodeWithTag("course_name").performTextInput("Databases")
         ui.onNodeWithText("Attendance so far").assertDoesNotExist()
         ui.onNodeWithTag("course_save").assertIsEnabled().performClick()
@@ -279,10 +283,11 @@ class RedesignDeviceTest {
         }
         assertEquals(0L, saved.balance.conducted)
         assertEquals(today.minusDays(7), saved.balance.loggingStartDate)
-        val timetableAction = hasText("Timetable") and hasClickAction() and !hasTestTag("open_timetable")
-        ui.waitUntil(10_000) { ui.onAllNodes(timetableAction).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(timetableAction).performClick()
-        waitFor("timetable_edit")
+        ui.waitUntil(10_000) { ui.onAllNodesWithTag("course_name").fetchSemanticsNodes().isEmpty() }
+        val firstSlot = ui.onAllNodesWithTag("slot_cell").onFirst()
+        firstSlot.performScrollTo().performClick()
+        ui.onNodeWithText("Databases").performScrollTo().performClick()
+        firstSlot.assert(hasText("Databases"))
     }
 
     @Test fun coursesWithUnmarkedPeriodsOnDarkTheme() = runBlocking {
@@ -329,7 +334,7 @@ class RedesignDeviceTest {
         }
         waitFor("mark_all")
         ui.onNodeWithTag("return_today").assertIsDisplayed()
-        ui.onNodeWithText("P2 · 10:00 · Free").assertIsDisplayed()
+        ui.onNode(hasText("Free period") and hasText("P2 · 10:00")).assertIsDisplayed().assert(!hasClickAction())
         ui.onNodeWithContentDescription("P3, Not marked").assertDoesNotExist()
         capture("phone-dark-today-unmarked")
 
@@ -350,7 +355,7 @@ class RedesignDeviceTest {
         capture("phone-dark-today-complete")
     }
 
-    private fun cancel() = ui.onNodeWithText("Cancel", substring = false).performClick()
+    private fun cancel() = ui.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
 
     private fun back() {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)

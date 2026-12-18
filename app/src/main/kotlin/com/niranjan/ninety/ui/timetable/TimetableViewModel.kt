@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.niranjan.ninety.data.ConflictInfo
 import com.niranjan.ninety.data.CourseEntity
+import com.niranjan.ninety.data.CourseSetup
+import com.niranjan.ninety.ui.guard
 import com.niranjan.ninety.data.NinetyRepository
 import com.niranjan.ninety.domain.ScheduleVersion
 import com.niranjan.ninety.domain.WeekTemplate
@@ -44,6 +46,23 @@ class TimetableViewModel(private val repository: NinetyRepository, private val s
         originalEffectiveDate = start
         draft.value = originalTemplate
         effectiveFrom.value = start
+    }
+
+    val addingCourse = MutableStateFlow(false)
+
+    fun addCourse(setup: CourseSetup) {
+        if (draft.value == null || saving.value) return
+        saving.value = true
+        viewModelScope.launch {
+            try {
+                messages.guard {
+                    repository.addCourse(semesterId, setup)
+                    addingCourse.value = false
+                }
+            } finally {
+                saving.value = false
+            }
+        }
     }
 
     fun edit(day: DayOfWeek, slot: Int, courseId: UUID?) {

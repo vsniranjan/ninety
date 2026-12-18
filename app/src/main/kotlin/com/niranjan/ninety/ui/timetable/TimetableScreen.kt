@@ -36,6 +36,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.niranjan.ninety.R
 import com.niranjan.ninety.data.ConflictInfo
 import com.niranjan.ninety.data.CourseEntity
+import com.niranjan.ninety.data.CourseInput
+import com.niranjan.ninety.data.CourseSetup
+import com.niranjan.ninety.ui.setup.CourseDraft
+import com.niranjan.ninety.ui.setup.CourseDraftDialog
 import com.niranjan.ninety.domain.WeekTemplate
 import com.niranjan.ninety.ui.designsystem.ActionRow
 import com.niranjan.ninety.ui.designsystem.LabelText
@@ -65,6 +69,7 @@ internal fun TimetableScreen(semesterId: UUID, semesterStart: LocalDate, today: 
     val message by model.messages.collectAsStateWithLifecycle()
     val displayedMessage = message?.let { displayMessage(it) }
     val saving by model.saving.collectAsStateWithLifecycle()
+    val addingCourse by model.addingCourse.collectAsStateWithLifecycle()
     val preview by model.preview.collectAsStateWithLifecycle()
     var conflicts by remember { mutableStateOf<List<ConflictInfo>?>(null) }
     var pickEffective by remember { mutableStateOf(false) }
@@ -135,6 +140,12 @@ internal fun TimetableScreen(semesterId: UUID, semesterStart: LocalDate, today: 
                 else -> Text(stringResource(R.string.no_timetable),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (draft != null) {
+                Spacer(Modifier.height(Metrics.gap12))
+                ActionRow(R.drawable.ic_add, stringResource(R.string.add_course),
+                    onClick = { model.addingCourse.value = true }, enabled = !saving,
+                    modifier = Modifier.testTag("add_course"))
+            }
             if (draft == null && savedVersions != null && savedVersions.size > 1) {
                 Spacer(Modifier.height(Metrics.gap16))
                 SectionLabel(stringResource(R.string.earlier_versions))
@@ -162,6 +173,15 @@ internal fun TimetableScreen(semesterId: UUID, semesterStart: LocalDate, today: 
                 }
             }
         }
+    }
+
+    if (draft != null && addingCourse) {
+        val course = remember { CourseDraft() }
+        val names = courses.map { CourseDraft(id = UUID.fromString(it.id), name = it.name) }
+        CourseDraftDialog(course, names,
+            onSave = { model.addCourse(CourseSetup(it.id, CourseInput(it.name, it.type))) },
+            onDismiss = { if (!saving) model.addingCourse.value = false },
+            nameTag = "course_name", saveTag = "course_save", saving = saving)
     }
 
     preview?.let { list ->

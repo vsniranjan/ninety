@@ -523,19 +523,21 @@ class V1UiTest {
         val courseRow = "course_row_$labId"
         compose.waitUntil(10_000) { exists("courses_list") }
         compose.onNodeWithTag("courses_list").performScrollToNode(hasTestTag(courseRow))
-        compose.onNodeWithTag(courseRow).assert(hasText(percentOf(3, 3))).performClick()
+        compose.onNodeWithTag(courseRow).assert(hasText(percentOf(3, 3)))
+            .assert(hasContentDescription("Counted as attended: 3 of 3"))
+        compose.onNodeWithContentDescription("Counted as attended: 3 of 3", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Counted as attended: 0 of 0", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(courseRow).performClick()
         compose.waitUntil(10_000) { exists("course_detail") }
         compose.onNodeWithText("Duty leave").assertExists()
         compose.onNodeWithContentDescription("Counted as attended: 3 of 3").assertExists()
         compose.onNodeWithTag("tab_courses").performClick()
         compose.waitUntil(10_000) { exists("courses_list") }
 
-        compose.onNodeWithTag("attendance_rules").performClick()
+        compose.onNodeWithTag("attendance_rules").assertDoesNotExist()
+        compose.onNodeWithTag("add_course").assertDoesNotExist()
+        compose.onNodeWithTag("open_timetable").assertDoesNotExist()
         val units = "“Can miss” is measured in periods."
-        compose.onNodeWithText(units, substring = true).assertIsDisplayed()
-        capture("attendance-rules-sheet", compose.onNode(isDialog()))
-        compose.onNodeWithText("Done").performClick()
-
         compose.onNodeWithTag("tab_settings").performClick()
         compose.onNodeWithTag("open_about").performScrollTo().performClick()
         compose.onNodeWithText("Recent changes").assertDoesNotExist()
@@ -545,6 +547,21 @@ class V1UiTest {
         compose.onNodeWithText(units, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("about_rules").performClick()
         compose.onNodeWithText(units, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun courseCardTotalsFitCompactScreen() {
+        compose.waitUntil(15_000) { exists("tab_courses") }
+        compose.onNodeWithTag("tab_courses").performClick()
+        compose.waitUntil(10_000) { exists("course_row_$labId") }
+        val badge = compose.onNodeWithContentDescription("Counted as attended: 3 of 3", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val name = compose.onNodeWithText("Networks Lab", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val card = compose.onNodeWithTag("course_row_$labId").fetchSemanticsNode().boundsInRoot
+        assertTrue(badge.left >= name.right && badge.right <= card.right)
+        compose.onNodeWithContentDescription("Counted as attended: 0 of 0", useUnmergedTree = true).assertIsDisplayed()
+        capture("courses-attended-totals-compact")
     }
 
     @Test fun calendarTimetableReturnsToCalendar() {
@@ -568,7 +585,7 @@ class V1UiTest {
         val courseRow = "course_row_$openingCourseId"
         compose.waitUntil(10_000) { exists("courses_list") }
         compose.onNodeWithTag("courses_list").performScrollToNode(hasTestTag(courseRow))
-        compose.onNodeWithTag(courseRow).performClick()
+        compose.onNodeWithTag(courseRow).assert(hasContentDescription("Counted as attended: 9 of 10")).performClick()
         compose.waitUntil(10_000) { exists("course_detail") }
         compose.onNodeWithContentDescription("Counted as attended: 9 of 10").assertExists()
         compose.onNodeWithText("Duty leave").assertExists()
@@ -606,10 +623,11 @@ class V1UiTest {
     }
 
     @Test fun timetablePromptsBeforeLeavingAnEditedDraft() {
-        compose.waitUntil(15_000) { exists("tab_courses") }
-        compose.onNodeWithTag("tab_courses").performClick()
-        compose.waitUntil(10_000) { exists("open_timetable") }
-        compose.onNodeWithTag("open_timetable").performClick()
+        compose.waitUntil(15_000) { exists("tab_calendar") }
+        compose.onNodeWithTag("tab_calendar").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") }
+        compose.onNodeWithTag("calendar_list").performScrollToNode(hasTestTag("calendar_timetable"))
+        compose.onNodeWithTag("calendar_timetable").performClick()
         compose.waitUntil(10_000) { exists("timetable_edit") }
         compose.onNodeWithTag("timetable_edit").performClick()
         val weekday = today.dayOfWeek.takeIf { it.value <= 5 } ?: DayOfWeek.MONDAY
@@ -629,8 +647,9 @@ class V1UiTest {
         swipeBack()
         compose.onNodeWithTag("timetable_edit").assertIsDisplayed()
         swipeBack()
-        compose.waitUntil(10_000) { exists("open_timetable") && !exists("timetable_edit") }
-        compose.onNodeWithTag("open_timetable").performClick()
+        compose.waitUntil(10_000) { exists("calendar_list") && !exists("timetable_edit") }
+        compose.onNodeWithTag("calendar_list").performScrollToNode(hasTestTag("calendar_timetable"))
+        compose.onNodeWithTag("calendar_timetable").performClick()
         compose.waitUntil(10_000) { exists("timetable_edit") }
         val destination = if (weekday == DayOfWeek.FRIDAY) DayOfWeek.MONDAY else DayOfWeek.FRIDAY
         compose.onNodeWithTag("weekday_${destination.value}").performClick()
@@ -690,6 +709,7 @@ class V1UiTest {
                 if (tab == "courses") {
                     compose.onNodeWithText("Formal Languages and Automata Theory").assertIsDisplayed()
                     compose.onNodeWithText(percentOf(17, 20)).assertIsDisplayed()
+                    compose.onNodeWithContentDescription("Counted as attended: 17 of 20", useUnmergedTree = true).assertIsDisplayed()
                 }
                 capture("redesign-$tab-${theme.lowercase()}")
             }
@@ -722,6 +742,9 @@ class V1UiTest {
                 compose.onNodeWithTag("tab_$tab").performClick()
                 compose.waitUntil(10_000) { exists(marker) }
                 compose.onNodeWithTag(marker).assertExists()
+                if (tab == "courses") {
+                    compose.onNodeWithContentDescription("Counted as attended: 3 of 3", useUnmergedTree = true).assertIsDisplayed()
+                }
                 capture("large-$tab")
             }
         } finally {
@@ -796,7 +819,7 @@ class V1UiTest {
         list.performTouchInput { swipeUp() }
         compose.waitForIdle()
         capture("courses-top-fade")
-        val last = compose.onNodeWithTag("open_timetable").assertIsDisplayed()
+        val last = compose.onAllNodes(hasAnyAncestor(hasTestTag("courses_list")) and hasClickAction()).onLast().assertIsDisplayed()
         assertTrue(last.fetchSemanticsNode().boundsInRoot.bottom < tab.fetchSemanticsNode().boundsInRoot.top)
     }
 

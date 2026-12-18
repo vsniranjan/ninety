@@ -17,7 +17,7 @@ If you already use a development build, export your data from **Settings → Sav
 
 ## Finding your way around
 
-Swipe between Today, Courses, Calendar, and Settings, or tap the bottom bar. Open **Calendar → Timetable** to assign a course to a period. Choose **Free** to clear it. For older semesters, open **Settings → Semesters**, pick one, and tap **View records**.
+Swipe between Today, Courses, Calendar, and Settings, or tap the bottom bar. Open **Calendar → Timetable** to assign a course to a period. Choose **Free** to clear it. To create a course, select **Edit timetable → Add a course** below the periods. The course is saved immediately. Save the timetable to apply period assignments. For older semesters, open **Settings → Semesters**, pick one, and tap **View records**.
 
 ## Screenshots
 
